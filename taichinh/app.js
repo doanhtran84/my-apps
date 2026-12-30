@@ -1,10 +1,12 @@
-// app.js - Logic giao diện, quản lý trạng thái, biểu đồ và cảnh báo hạn mức
+// app.js - Logic giao diện, xác thực X-User/X-Key, quản lý giao dịch và đồng bộ dữ liệu
 
 const AppState = {
     transactions: [],
     monthlyBudget: 20000000,
     currentPeriod: 'month',
     selectedMember: 'all',
+    editingId: null,
+    currentUser: '',
     charts: {
         bar: null,
         doughnut: null
@@ -25,6 +27,9 @@ const DOM = {
     statBalance: document.getElementById('statBalance'),
     statBudgetUsed: document.getElementById('statBudgetUsed'),
     transactionForm: document.getElementById('transactionForm'),
+    formTitle: document.getElementById('formTitle'),
+    btnSubmitTx: document.getElementById('btnSubmitTx'),
+    btnCancelEdit: document.getElementById('btnCancelEdit'),
     txAmount: document.getElementById('txAmount'),
     txCategory: document.getElementById('txCategory'),
     txMember: document.getElementById('txMember'),
@@ -35,7 +40,15 @@ const DOM = {
     txTableBody: document.getElementById('txTableBody'),
     txCountBadge: document.getElementById('txCountBadge'),
     barChartComparison: document.getElementById('barChartComparison'),
-    doughnutChartCategory: document.getElementById('doughnutChartCategory')
+    doughnutChartCategory: document.getElementById('doughnutChartCategory'),
+    btnSyncLocal: document.getElementById('btnSyncLocal'),
+    btnLogin: document.getElementById('btnLogin'),
+    userBadge: document.getElementById('userBadge'),
+    loginModal: document.getElementById('loginModal'),
+    loginForm: document.getElementById('loginForm'),
+    loginUser: document.getElementById('loginUser'),
+    loginKey: document.getElementById('loginKey'),
+    btnCloseLoginModal: document.getElementById('btnCloseLoginModal')
 };
 
 const formatCurrency = (val) => {
@@ -46,6 +59,16 @@ const formatDate = (dateStr) => {
     if (!dateStr) return '';
     const d = new Date(dateStr);
     return d.toLocaleDateString('vi-VN');
+};
+
+const escapeHtml = (text) => {
+    if (!text) return '';
+    return String(text)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
 };
 
 const getDateRange = (period) => {
@@ -84,9 +107,37 @@ const getDateRange = (period) => {
     return { start, end };
 };
 
+const setSyncStatus = (isSyncing, message) => {
+    if (!DOM.syncStatus) return;
+    if (isSyncing) {
+        DOM.syncStatus.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-amber-50 text-amber-700 border border-amber-200';
+        DOM.syncStatus.innerHTML = '<span class="w-2 h-2 rounded-full bg-amber-500 animate-spin"></span> ' + (message || 'Đang đồng bộ...');
+    } else {
+        DOM.syncStatus.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200';
+        DOM.syncStatus.innerHTML = '<span class="w-2 h-2 rounded-full bg-emerald-500"></span> ' + (message || 'Đã đồng bộ');
+    }
+};
+
+const updateUserUI = () => {
+    const creds = window.DB ? window.DB.getUserCredentials() : { user: '', key: '' };
+    AppState.currentUser = creds.user || '';
+    if (DOM.userBadge) {
+        if (AppState.currentUser) {
+            DOM.userBadge.textContent = AppState.currentUser;
+            DOM.userBadge.classList.remove('hidden');
+            if (DOM.btnLogin) DOM.btnLogin.innerHTML = '<i class="fa-solid fa-right-from-bracket"></i> Đăng xuất';
+        } else {
+            DOM.userBadge.classList.add('hidden');
+            if (DOM.btnLogin) DOM.btnLogin.innerHTML = '<i class="fa-solid fa-user"></i> Đăng nhập';
+        }
+    }
+};
+
 const initApp = async () => {
-    DOM.txDate.valueAsDate = new Date();
+    if (DOM.txDate) DOM.txDate.valueAsDate = new Date();
     
+    updateUserUI();
+
     if (window.DB && typeof window.DB.init === 'function') {
         try {
             await window.DB.init();
@@ -107,42 +158,39 @@ const loadSettings = async () => {
             const budget = await window.DB.getBudget();
             if (budget) AppState.monthlyBudget = Number(budget);
         } catch (e) {
-            console.error('Error fetching budget:', e);
+            console.error('Lỗi khi đọc ngân sách:', e);
         }
-    } else {
-        const saved = localStorage.getItem('taichinh_budget');
-        if (saved) AppState.monthlyBudget = Number(saved);
     }
-    DOM.inputTotalLimit.value = AppState.monthlyBudget;
+    if (DOM.inputTotalLimit) {
+        DOM.inputTotalLimit.value = AppState.monthlyBudget;
+    }
 };
 
 const fetchTransactions = async () => {
-    setSyncStatus(true);
+    setSyncStatus(true, 'Đang tải dữ liệu...');
     try {
         if (window.DB && typeof window.DB.getTransactions === 'function') {
-            AppState.transactions = await window.DB.getTransactions();
-        } else {
-            const saved = localStorage.getItem('taichinh_txs');
-            AppState.transactions = saved ? JSON.parse(saved) : [];
+            const raw = await window.DB.getTransactions();
+            const { user } = window.DB.getUserCredentials();
+            AppState.transactions = (raw || []).map(item => {
+                const isMine = item.mine !== undefined ? Boolean(item.mine) : (user && item.owner === user);
+                return {
+                    ...item,
+                    type: item.type || 'expense',
+                    owner: item.owner || 'Chung',
+                    mine: isMine
+                };
+            });
         }
     } catch (e) {
-        console.error('Failed to load transactions:', e);
+        console.error('Không thể tải dữ liệu:', e);
     } finally {
-        setSyncStatus(false);
-    }
-};
-
-const setSyncStatus = (isSyncing) => {
-    if (isSyncing) {
-        DOM.syncStatus.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-amber-50 text-amber-700 border border-amber-200';
-        DOM.syncStatus.innerHTML = '<span class="w-2 h-2 rounded-full bg-amber-500 animate-spin"></span> Đang đồng bộ...';
-    } else {
-        DOM.syncStatus.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200';
-        DOM.syncStatus.innerHTML = '<span class="w-2 h-2 rounded-full bg-emerald-500"></span> Đã đồng bộ SQLite';
+        setSyncStatus(false, 'Đã đồng bộ');
     }
 };
 
 const checkBudgetAlert = () => {
+    if (!DOM.budgetAlertsContainer || !DOM.statBudgetUsed) return;
     const now = new Date();
     const currentMonthStart = new Date(now.getFullYear(), now.getMonth(), 1);
     const currentMonthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59);
@@ -152,7 +200,7 @@ const checkBudgetAlert = () => {
             const d = new Date(t.date);
             return t.type === 'expense' && d >= currentMonthStart && d <= currentMonthEnd;
         })
-        .reduce((sum, t) => sum + Number(t.amount), 0);
+        .reduce((sum, t) => sum + Number(t.amount || 0), 0);
 
     const percentUsed = AppState.monthlyBudget > 0 ? (monthlyExpense / AppState.monthlyBudget) * 100 : 0;
     DOM.statBudgetUsed.textContent = `${Math.round(percentUsed)}%`;
@@ -171,11 +219,10 @@ const checkBudgetAlert = () => {
                 </div>
                 <div class="flex-1 text-sm">
                     <div class="font-bold">
-                        ${isExceeded ? 'Cảnh báo: Bạn đã vượt quá hạn mức ngân sách tháng!' : 'Cảnh báo: Đã sử dụng trên 80% ngân sách tháng!'}
+                        ${isExceeded ? 'Cảnh báo: Đã vượt quá hạn mức ngân sách tháng!' : 'Cảnh báo: Đã dùng trên 80% ngân sách tháng!'}
                     </div>
                     <div class="text-xs mt-1 leading-relaxed ${isExceeded ? 'text-rose-700' : 'text-amber-700'}">
-                        Tổng chi trong tháng: <strong>${formatCurrency(monthlyExpense)}</strong> / Hạn mức: <strong>${formatCurrency(AppState.monthlyBudget)}</strong> (${percentUsed.toFixed(1)}%).
-                        ${isExceeded ? 'Vui lòng kiểm soát các chi tiêu thiết yếu.' : 'Hãy chú ý kiểm soát các khoản chi sắp tới trong tháng.'}
+                        Tổng chi: <strong>${formatCurrency(monthlyExpense)}</strong> / Hạn mức: <strong>${formatCurrency(AppState.monthlyBudget)}</strong> (${percentUsed.toFixed(1)}%).
                     </div>
                 </div>
             </div>
@@ -203,19 +250,20 @@ const updateUI = () => {
     let totalExpense = 0;
 
     filtered.forEach(t => {
-        if (t.type === 'income') totalIncome += Number(t.amount);
-        else totalExpense += Number(t.amount);
+        const amt = Number(t.amount || 0);
+        if (t.type === 'income') totalIncome += amt;
+        else totalExpense += amt;
     });
 
-    DOM.statTotalIncome.textContent = formatCurrency(totalIncome);
-    DOM.statTotalExpense.textContent = formatCurrency(totalExpense);
+    if (DOM.statTotalIncome) DOM.statTotalIncome.textContent = formatCurrency(totalIncome);
+    if (DOM.statTotalExpense) DOM.statTotalExpense.textContent = formatCurrency(totalExpense);
     
     const balance = totalIncome - totalExpense;
-    DOM.statBalance.textContent = formatCurrency(balance);
-    if (balance < 0) {
-        DOM.statBalance.className = 'text-2xl font-bold text-rose-600 mt-1';
-    } else {
-        DOM.statBalance.className = 'text-2xl font-bold text-indigo-600 mt-1';
+    if (DOM.statBalance) {
+        DOM.statBalance.textContent = formatCurrency(balance);
+        DOM.statBalance.className = balance < 0 
+            ? 'text-2xl font-bold text-rose-600 mt-1' 
+            : 'text-2xl font-bold text-indigo-600 mt-1';
     }
 
     renderTable(filtered);
@@ -224,11 +272,13 @@ const updateUI = () => {
 };
 
 const renderTable = (items) => {
+    if (!DOM.txTableBody || !DOM.txCountBadge) return;
     DOM.txCountBadge.textContent = `${items.length} bản ghi`;
+
     if (items.length === 0) {
         DOM.txTableBody.innerHTML = `
             <tr>
-                <td colspan="5" class="text-center py-8 text-xs text-slate-400">
+                <td colspan="6" class="text-center py-8 text-xs text-slate-400">
                     Không có giao dịch nào trong kỳ lựa chọn
                 </td>
             </tr>
@@ -236,37 +286,51 @@ const renderTable = (items) => {
         return;
     }
 
-    DOM.txTableBody.innerHTML = items.map(tx => `
-        <tr class="hover:bg-slate-50 transition-colors">
-            <td class="px-4 py-3 whitespace-nowrap text-slate-600">${formatDate(tx.date)}</td>
-            <td class="px-4 py-3">
-                <div class="font-medium text-slate-800">${escapeHtml(tx.category)}</div>
-                ${tx.note ? `<div class="text-xs text-slate-400 truncate max-w-xs">${escapeHtml(tx.note)}</div>` : ''}
-            </td>
-            <td class="px-4 py-3 whitespace-nowrap">
-                <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-slate-100 text-slate-700">
-                    ${escapeHtml(tx.member)}
-                </span>
-            </td>
-            <td class="px-4 py-3 whitespace-nowrap text-right font-medium ${tx.type === 'income' ? 'text-emerald-600' : 'text-rose-600'}">
-                ${tx.type === 'income' ? '+' : '-'}${formatCurrency(tx.amount)}
-            </td>
-            <td class="px-4 py-3 whitespace-nowrap text-center">
-                <button onclick="handleDeleteTx('${tx.id}')" class="text-slate-400 hover:text-rose-600 p-1 transition-colors" title="Xóa giao dịch">
-                    <i class="fa-regular fa-trash-can"></i>
-                </button>
-            </td>
-        </tr>
-    `).join('');
+    DOM.txTableBody.innerHTML = items.map(tx => {
+        const isMine = Boolean(tx.mine);
+        const editBtnHtml = isMine
+            ? `<button onclick="handleEditTx('${tx.id}')" class="px-2 py-1 text-xs font-medium text-indigo-600 bg-indigo-50 hover:bg-indigo-100 rounded transition-colors" title="Sửa bản ghi">
+                   <i class="fa-solid fa-pen-to-square mr-1"></i>Sửa
+               </button>`
+            : '<span class="text-xs text-slate-300">-</span>';
+
+        return `
+            <tr class="hover:bg-slate-50 transition-colors">
+                <td class="px-4 py-3 whitespace-nowrap text-slate-600">${formatDate(tx.date)}</td>
+                <td class="px-4 py-3">
+                    <div class="font-medium text-slate-800">${escapeHtml(tx.category)}</div>
+                    ${tx.note ? `<div class="text-xs text-slate-400 truncate max-w-xs">${escapeHtml(tx.note)}</div>` : ''}
+                </td>
+                <td class="px-4 py-3 whitespace-nowrap">
+                    <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-slate-100 text-slate-700">
+                        ${escapeHtml(tx.member || 'Chung')}
+                    </span>
+                </td>
+                <td class="px-4 py-3 whitespace-nowrap">
+                    <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold ${isMine ? 'bg-indigo-50 text-indigo-700 border border-indigo-200' : 'bg-slate-100 text-slate-600'}">
+                        <i class="fa-solid fa-user text-[10px] mr-1"></i>${escapeHtml(tx.owner || 'Chưa rõ')}
+                    </span>
+                </td>
+                <td class="px-4 py-3 whitespace-nowrap text-right font-medium ${tx.type === 'income' ? 'text-emerald-600' : 'text-rose-600'}">
+                    ${tx.type === 'income' ? '+' : '-'}${formatCurrency(tx.amount)}
+                </td>
+                <td class="px-4 py-3 whitespace-nowrap text-center">
+                    ${editBtnHtml}
+                </td>
+            </tr>
+        `;
+    }).join('');
 };
 
 const renderCharts = (items) => {
+    if (!DOM.barChartComparison || !DOM.doughnutChartCategory) return;
+    
     let incomeSum = 0;
     let expenseSum = 0;
     const categoryExpenses = {};
 
     items.forEach(t => {
-        const amt = Number(t.amount);
+        const amt = Number(t.amount || 0);
         if (t.type === 'income') {
             incomeSum += amt;
         } else {
@@ -312,7 +376,6 @@ const renderCharts = (items) => {
     const pieCtx = DOM.doughnutChartCategory.getContext('2d');
     const categories = Object.keys(categoryExpenses);
     const categoryValues = Object.values(categoryExpenses);
-
     const defaultColors = ['#6366f1', '#ec4899', '#f59e0b', '#10b981', '#06b6d4', '#8b5cf6', '#64748b'];
 
     AppState.charts.doughnut = new Chart(pieCtx, {
@@ -338,7 +401,54 @@ const renderCharts = (items) => {
     });
 };
 
+const resetTransactionForm = () => {
+    AppState.editingId = null;
+    DOM.transactionForm.reset();
+    if (DOM.txDate) DOM.txDate.valueAsDate = new Date();
+    DOM.transactionForm.elements['type'].value = 'expense';
+    if (DOM.formTitle) {
+        DOM.formTitle.innerHTML = '<i class="fa-solid fa-plus-circle text-indigo-600"></i> Thêm Giao Dịch Mới';
+    }
+    if (DOM.btnSubmitTx) {
+        DOM.btnSubmitTx.textContent = 'Lưu giao dịch';
+    }
+    if (DOM.btnCancelEdit) {
+        DOM.btnCancelEdit.classList.add('hidden');
+    }
+};
+
+window.handleEditTx = (id) => {
+    const tx = AppState.transactions.find(t => String(t.id) === String(id));
+    if (!tx) return;
+
+    if (!tx.mine) {
+        alert('Bạn chỉ có thể chỉnh sửa bản ghi do chính mình tạo!');
+        return;
+    }
+
+    AppState.editingId = tx.id;
+    DOM.transactionForm.elements['type'].value = tx.type || 'expense';
+    DOM.txAmount.value = tx.amount;
+    DOM.txCategory.value = tx.category;
+    DOM.txMember.value = tx.member;
+    DOM.txDate.value = tx.date;
+    DOM.txNote.value = tx.note || '';
+
+    if (DOM.formTitle) {
+        DOM.formTitle.innerHTML = '<i class="fa-solid fa-pen-to-square text-indigo-600"></i> Sửa Giao Dịch';
+    }
+    if (DOM.btnSubmitTx) {
+        DOM.btnSubmitTx.textContent = 'Cập nhật giao dịch';
+    }
+    if (DOM.btnCancelEdit) {
+        DOM.btnCancelEdit.classList.remove('hidden');
+    }
+
+    DOM.transactionForm.scrollIntoView({ behavior: 'smooth' });
+};
+
 const setupEventListeners = () => {
+    // Form tạo mới / chỉnh sửa giao dịch
     DOM.transactionForm.addEventListener('submit', async (e) => {
         e.preventDefault();
         const type = DOM.transactionForm.elements['type'].value;
@@ -348,37 +458,164 @@ const setupEventListeners = () => {
         const date = DOM.txDate.value;
         const note = DOM.txNote.value.trim();
 
-        if (!amount || amount <= 0 || !category || !date) return;
-
-        const newTx = {
-            id: 'tx_' + Date.now() + '_' + Math.random().toString(36).substr(2, 4),
-            type,
-            amount,
-            category,
-            member,
-            date,
-            note,
-            createdAt: new Date().toISOString()
-        };
-
-        setSyncStatus(true);
-        if (window.DB && typeof window.DB.addTransaction === 'function') {
-            try {
-                await window.DB.addTransaction(newTx);
-            } catch (err) {
-                console.error(err);
-            }
+        if (!amount || amount <= 0 || !category || !date) {
+            alert('Vui lòng nhập đầy đủ các thông tin bắt buộc.');
+            return;
         }
-        AppState.transactions.unshift(newTx);
-        localStorage.setItem('taichinh_txs', JSON.stringify(AppState.transactions));
-        setSyncStatus(false);
 
-        DOM.transactionForm.reset();
-        DOM.txDate.valueAsDate = new Date();
-        DOM.transactionForm.elements['type'].value = 'expense';
-        updateUI();
+        const creds = window.DB ? window.DB.getUserCredentials() : { user: '' };
+        const owner = creds.user || 'Chung';
+
+        setSyncStatus(true, 'Đang gửi dữ liệu...');
+
+        try {
+            if (AppState.editingId) {
+                // Sửa bản ghi qua PUT ?id=
+                const updatedPayload = {
+                    id: AppState.editingId,
+                    type,
+                    amount,
+                    category,
+                    member,
+                    date,
+                    note,
+                    owner
+                };
+                if (window.DB && typeof window.DB.updateTransaction === 'function') {
+                    await window.DB.updateTransaction(AppState.editingId, updatedPayload);
+                }
+                const idx = AppState.transactions.findIndex(t => String(t.id) === String(AppState.editingId));
+                if (idx !== -1) {
+                    AppState.transactions[idx] = {
+                        ...AppState.transactions[idx],
+                        ...updatedPayload,
+                        mine: true
+                    };
+                }
+            } else {
+                // Thêm bản ghi mới qua POST
+                const newTx = {
+                    id: 'tx_' + Date.now() + '_' + Math.random().toString(36).substr(2, 4),
+                    type,
+                    amount,
+                    category,
+                    member,
+                    date,
+                    note,
+                    owner,
+                    mine: true,
+                    createdAt: new Date().toISOString()
+                };
+
+                if (window.DB && typeof window.DB.addTransaction === 'function') {
+                    const res = await window.DB.addTransaction(newTx);
+                    if (res && res.id) newTx.id = res.id;
+                }
+                AppState.transactions.unshift(newTx);
+            }
+
+            // Đồng bộ bộ nhớ cục bộ làm bản cache
+            localStorage.setItem('taichinh_txs', JSON.stringify(AppState.transactions));
+            resetTransactionForm();
+            updateUI();
+        } catch (err) {
+            alert('Lỗi thao tác dữ liệu: ' + err.message);
+        } finally {
+            setSyncStatus(false, 'Đã đồng bộ');
+        }
     });
 
+    // Nút hủy chỉnh sửa
+    if (DOM.btnCancelEdit) {
+        DOM.btnCancelEdit.addEventListener('click', () => {
+            resetTransactionForm();
+        });
+    }
+
+    // Nút đẩy dữ liệu cũ từ máy lên server
+    if (DOM.btnSyncLocal) {
+        DOM.btnSyncLocal.addEventListener('click', async () => {
+            const localRaw = localStorage.getItem('taichinh_txs');
+            const localTxs = localRaw ? JSON.parse(localRaw) : [];
+            if (!localTxs.length) {
+                alert('Không có dữ liệu cũ nào trong máy cần tải lên!');
+                return;
+            }
+
+            if (!confirm(`Bạn có muốn tải ${localTxs.length} bản ghi lưu trong máy lên server?`)) {
+                return;
+            }
+
+            setSyncStatus(true, 'Đang đẩy dữ liệu cũ...');
+            try {
+                if (window.DB && typeof window.DB.syncLocalToServer === 'function') {
+                    const count = await window.DB.syncLocalToServer();
+                    alert(`Đã tải lên thành công ${count} bản ghi lên server!`);
+                    await fetchTransactions();
+                    updateUI();
+                }
+            } catch (err) {
+                alert('Đồng bộ thất bại: ' + err.message);
+            } finally {
+                setSyncStatus(false, 'Đã đồng bộ');
+            }
+        });
+    }
+
+    // Modal đăng nhập
+    if (DOM.btnLogin) {
+        DOM.btnLogin.addEventListener('click', () => {
+            const { user } = window.DB ? window.DB.getUserCredentials() : { user: '' };
+            if (user) {
+                if (confirm(`Bạn đang đăng nhập là "${user}". Bạn có muốn đăng xuất không?`)) {
+                    if (window.DB) window.DB.setUserCredentials('', '');
+                    updateUserUI();
+                    fetchTransactions().then(updateUI);
+                }
+            } else {
+                if (DOM.loginModal) DOM.loginModal.classList.remove('hidden');
+            }
+        });
+    }
+
+    if (DOM.btnCloseLoginModal) {
+        DOM.btnCloseLoginModal.addEventListener('click', () => {
+            if (DOM.loginModal) DOM.loginModal.classList.add('hidden');
+        });
+    }
+
+    if (DOM.loginForm) {
+        DOM.loginForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const user = DOM.loginUser.value.trim();
+            const key = DOM.loginKey.value.trim();
+
+            if (!user || !key) {
+                alert('Vui lòng nhập tên người dùng và mật khẩu!');
+                return;
+            }
+
+            if (window.DB) {
+                window.DB.setUserCredentials(user, key);
+            }
+
+            DOM.loginModal.classList.add('hidden');
+            DOM.loginForm.reset();
+            updateUserUI();
+
+            setSyncStatus(true, 'Đang đăng nhập...');
+            try {
+                await fetchTransactions();
+                updateUI();
+            } catch (err) {
+                alert('Không thể xác thực: ' + err.message);
+            } finally {
+                setSyncStatus(false, 'Đã đồng bộ');
+            }
+        });
+    }
+
+    // Chuyển tab thời gian
     DOM.periodTabs.addEventListener('click', (e) => {
         const btn = e.target.closest('.period-btn');
         if (!btn) return;
@@ -393,11 +630,13 @@ const setupEventListeners = () => {
         updateUI();
     });
 
+    // Lọc theo thành viên
     DOM.filterMember.addEventListener('change', (e) => {
         AppState.selectedMember = e.target.value;
         updateUI();
     });
 
+    // Cài đặt hạn mức modal
     DOM.btnOpenLimitModal.addEventListener('click', () => {
         DOM.limitModal.classList.remove('hidden');
     });
@@ -414,47 +653,19 @@ const setupEventListeners = () => {
         const limitVal = parseFloat(DOM.inputTotalLimit.value);
         if (limitVal && limitVal > 0) {
             AppState.monthlyBudget = limitVal;
-            setSyncStatus(true);
+            setSyncStatus(true, 'Đang lưu hạn mức...');
             if (window.DB && typeof window.DB.saveBudget === 'function') {
                 try {
                     await window.DB.saveBudget(limitVal);
                 } catch (err) {
                     console.error(err);
                 }
-            } else {
-                localStorage.setItem('taichinh_budget', limitVal.toString());
             }
-            setSyncStatus(false);
+            setSyncStatus(false, 'Đã đồng bộ');
             closeLimitModal();
             updateUI();
         }
     });
-};
-
-window.handleDeleteTx = async (id) => {
-    if (!confirm('Bạn có chắc chắn muốn xóa giao dịch này?')) return;
-    setSyncStatus(true);
-    if (window.DB && typeof window.DB.deleteTransaction === 'function') {
-        try {
-            await window.DB.deleteTransaction(id);
-        } catch (err) {
-            console.error(err);
-        }
-    }
-    AppState.transactions = AppState.transactions.filter(t => t.id !== id);
-    localStorage.setItem('taichinh_txs', JSON.stringify(AppState.transactions));
-    setSyncStatus(false);
-    updateUI();
-};
-
-const escapeHtml = (text) => {
-    if (!text) return '';
-    return text
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#039;');
 };
 
 document.addEventListener('DOMContentLoaded', initApp);
