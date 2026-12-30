@@ -14,30 +14,42 @@ const DB = {
     },
 
     setUserCredentials(user, key) {
-        localStorage.setItem('taichinh_user', user);
-        localStorage.setItem('taichinh_key', key);
+        if (!user && !key) {
+            localStorage.removeItem('taichinh_user');
+            localStorage.removeItem('taichinh_key');
+        } else {
+            localStorage.setItem('taichinh_user', user);
+            localStorage.setItem('taichinh_key', key);
+        }
     },
 
-    // Kích hoạt modal đăng nhập nếu có trên giao diện
     triggerLoginModal(message) {
         const loginModal = document.getElementById('loginModal');
         if (loginModal) {
             loginModal.classList.remove('hidden');
         }
-        if (message) {
-            console.warn(message);
+        const errorAlert = document.getElementById('loginErrorMessage');
+        if (errorAlert) {
+            errorAlert.textContent = message || 'Sai tên đăng nhập hoặc mật khẩu. Vui lòng thử lại!';
+            errorAlert.classList.remove('hidden');
         }
     },
 
     async request(method, endpoint = '', data = null, queryParams = {}) {
         const { user, key } = this.getUserCredentials();
+
+        if (!user || !key) {
+            this.triggerLoginModal('Vui lòng đăng nhập để sử dụng tính năng.');
+            throw new Error('Yêu cầu đăng nhập trước khi thao tác.');
+        }
+
         const headers = {
             'Content-Type': 'application/json',
             'X-User': user,
             'X-Key': key
         };
 
-        let url = endpoint;
+        let url = endpoint || API_ENDPOINT;
         const urlParams = new URLSearchParams(queryParams).toString();
         if (urlParams) {
             url += `?${urlParams}`;
@@ -54,62 +66,51 @@ const DB = {
 
         try {
             const response = await fetch(url, options);
+
+            if (response.status === 401) {
+                this.setUserCredentials('', '');
+                this.triggerLoginModal('Sai tên đăng nhập hoặc mật khẩu! Vui lòng đăng nhập lại.');
+                throw new Error('Sai thông tin xác thực (HTTP 401 Unauthorized).');
+            }
+
             if (!response.ok) {
-                if (response.status === 401) {
-                    this.triggerLoginModal('Xác thực thất bại (401 Unauthorized). Vui lòng kiểm tra lại tên đăng nhập hoặc mật khẩu.');
-                    throw new Error('Sai tên đăng nhập hoặc mật khẩu (HTTP 401 Unauthorized).');
-                }
                 throw new Error(`HTTP Error: ${response.status}`);
             }
+
             const text = await response.text();
             return text ? JSON.parse(text) : null;
         } catch (error) {
-            console.warn('API Request failed:', error.message);
+            if (error.message && (error.message.includes('401') || error.message.includes('xác thực'))) {
+                this.triggerLoginModal('Sai tên đăng nhập hoặc mật khẩu! Vui lòng kiểm tra lại.');
+            }
             throw error;
         }
     },
 
     async init() {
-        if (!localStorage.getItem('taichinh_txs')) {
-            localStorage.setItem('taichinh_txs', JSON.stringify([]));
+        const { user, key } = this.getUserCredentials();
+        if (!user || !key) {
+            this.triggerLoginModal();
         }
     },
 
     async getTransactions() {
-        try {
-            const result = await this.request('GET', API_ENDPOINT);
-            if (Array.isArray(result)) {
-                return result;
-            }
-            if (result && Array.isArray(result.data)) {
-                return result.data;
-            }
-        } catch (err) {
-            console.warn('Không thể tải dữ liệu từ API, sử dụng LocalStorage:', err);
+        const result = await this.request('GET', API_ENDPOINT);
+        if (Array.isArray(result)) {
+            return result;
         }
-
-        const local = localStorage.getItem('taichinh_txs');
-        return local ? JSON.parse(local) : [];
+        if (result && Array.isArray(result.data)) {
+            return result.data;
+        }
+        return [];
     },
 
     async addTransaction(tx) {
-        try {
-            const res = await this.request('POST', API_ENDPOINT, tx);
-            return res;
-        } catch (err) {
-            console.error('Lỗi POST giao dịch lên server:', err);
-            throw err;
-        }
+        return await this.request('POST', API_ENDPOINT, tx);
     },
 
     async updateTransaction(id, tx) {
-        try {
-            const res = await this.request('PUT', API_ENDPOINT, tx, { id });
-            return res;
-        } catch (err) {
-            console.error('Lỗi PUT cập nhật giao dịch:', err);
-            throw err;
-        }
+        return await this.request('PUT', API_ENDPOINT, tx, { id });
     },
 
     async getBudget() {
