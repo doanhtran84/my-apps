@@ -50,6 +50,7 @@
 - Phụ thuộc hoàn toàn vào kết nối mạng để đồng bộ dữ liệu với API backend.
 
 ## Nhật ký bàn giao
+- 2026-12-30 | Bot Telegram | Cập nhật | ban-hang/app.js
 - 2026-12-30 | Bot Telegram | sửa đăng nhập bằng tk mặc định | app.js
 - 2026-12-31 | AI Assistant | Sửa lỗi không thể đăng nhập và xử lý lỗi xác thực API | app.js, AI-CONTEXT.md
 - 2026-12-30 | Bot Telegram | bản đầu tiên | app.js, index.html
