@@ -157,7 +157,11 @@ const checkAuthAndControlUI = () => {
 
 const initApp = async () => {
     if (DOM.txDate) DOM.txDate.valueAsDate = new Date();
-    
+
+    // Điền sẵn tài khoản test mặc định
+    if (DOM.loginUser) DOM.loginUser.value = 'test';
+    if (DOM.loginKey) DOM.loginKey.value = '123456';
+
     updateUserUI();
     setupEventListeners();
 
@@ -235,7 +239,7 @@ const checkBudgetAlert = () => {
     DOM.statBudgetUsed.textContent = `${Math.round(percentUsed)}%`;
 
     DOM.budgetAlertsContainer.innerHTML = '';
-    
+
     if (percentUsed >= 80) {
         DOM.budgetAlertsContainer.classList.remove('hidden');
         const isExceeded = percentUsed >= 100;
@@ -287,12 +291,12 @@ const updateUI = () => {
 
     if (DOM.statTotalIncome) DOM.statTotalIncome.textContent = formatCurrency(totalIncome);
     if (DOM.statTotalExpense) DOM.statTotalExpense.textContent = formatCurrency(totalExpense);
-    
+
     const balance = totalIncome - totalExpense;
     if (DOM.statBalance) {
         DOM.statBalance.textContent = formatCurrency(balance);
-        DOM.statBalance.className = balance < 0 
-            ? 'text-2xl font-bold text-rose-600 mt-1' 
+        DOM.statBalance.className = balance < 0
+            ? 'text-2xl font-bold text-rose-600 mt-1'
             : 'text-2xl font-bold text-indigo-600 mt-1';
     }
 
@@ -354,7 +358,7 @@ const renderTable = (items) => {
 
 const renderCharts = (items) => {
     if (!DOM.barChartComparison || !DOM.doughnutChartCategory) return;
-    
+
     let incomeSum = 0;
     let expenseSum = 0;
     const categoryExpenses = {};
@@ -684,7 +688,7 @@ const setupEventListeners = () => {
             });
             btn.classList.add('bg-indigo-600', 'text-white', 'shadow-sm', 'active');
             btn.classList.remove('text-slate-600');
-            
+
             AppState.currentPeriod = btn.getAttribute('data-period');
             updateUI();
         });
