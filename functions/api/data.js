@@ -4,7 +4,7 @@ export async function onRequest({ request, env }) {
   const ok = (env.USERS || "").split(",").some((p) => p.trim() === `${user}:${key}`);
   if (!user || !key || !ok) return new Response("Unauthorized", { status: 401 });
 
-  const app = "tai-chinh";
+  const app = new URL(request.url).searchParams.get("app") || "tai-chinh";
   const id = new URL(request.url).searchParams.get("id");
 
   if (request.method === "GET") {
