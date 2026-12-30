@@ -133,10 +133,38 @@ const updateUserUI = () => {
     }
 };
 
+// Kiểm tra trạng thái xác thực và khóa/mở khóa tính năng
+const checkAuthAndControlUI = () => {
+    const creds = window.DB ? window.DB.getUserCredentials() : { user: '', key: '' };
+    const isAuthenticated = Boolean(creds.user && creds.key);
+
+    const mainContent = document.querySelector('main');
+    if (mainContent) {
+        if (!isAuthenticated) {
+            mainContent.classList.add('filter', 'blur-sm', 'pointer-events-none', 'select-none');
+            if (DOM.loginModal) {
+                DOM.loginModal.classList.remove('hidden');
+            }
+        } else {
+            mainContent.classList.remove('filter', 'blur-sm', 'pointer-events-none', 'select-none');
+            if (DOM.loginModal) {
+                DOM.loginModal.classList.add('hidden');
+            }
+        }
+    }
+    return isAuthenticated;
+};
+
 const initApp = async () => {
     if (DOM.txDate) DOM.txDate.valueAsDate = new Date();
     
     updateUserUI();
+    setupEventListeners();
+
+    // Kiểm tra bắt buộc đăng nhập khi khởi tạo ứng dụng
+    if (!checkAuthAndControlUI()) {
+        return;
+    }
 
     if (window.DB && typeof window.DB.init === 'function') {
         try {
@@ -148,11 +176,11 @@ const initApp = async () => {
 
     await loadSettings();
     await fetchTransactions();
-    setupEventListeners();
     updateUI();
 };
 
 const loadSettings = async () => {
+    if (!checkAuthAndControlUI()) return;
     if (window.DB && typeof window.DB.getBudget === 'function') {
         try {
             const budget = await window.DB.getBudget();
@@ -167,6 +195,7 @@ const loadSettings = async () => {
 };
 
 const fetchTransactions = async () => {
+    if (!checkAuthAndControlUI()) return;
     setSyncStatus(true, 'Đang tải dữ liệu...');
     try {
         if (window.DB && typeof window.DB.getTransactions === 'function') {
@@ -244,6 +273,7 @@ const getFilteredTransactions = () => {
 };
 
 const updateUI = () => {
+    if (!checkAuthAndControlUI()) return;
     const filtered = getFilteredTransactions();
 
     let totalIncome = 0;
@@ -418,6 +448,7 @@ const resetTransactionForm = () => {
 };
 
 window.handleEditTx = (id) => {
+    if (!checkAuthAndControlUI()) return;
     const tx = AppState.transactions.find(t => String(t.id) === String(id));
     if (!tx) return;
 
@@ -451,6 +482,11 @@ const setupEventListeners = () => {
     // Form tạo mới / chỉnh sửa giao dịch
     DOM.transactionForm.addEventListener('submit', async (e) => {
         e.preventDefault();
+        if (!checkAuthAndControlUI()) {
+            alert('Vui lòng đăng nhập để thực hiện hành động này!');
+            return;
+        }
+
         const type = DOM.transactionForm.elements['type'].value;
         const amount = parseFloat(DOM.txAmount.value);
         const category = DOM.txCategory.value;
@@ -464,19 +500,12 @@ const setupEventListeners = () => {
         }
 
         const creds = window.DB ? window.DB.getUserCredentials() : { user: '' };
-        
-        // Đảm bảo cập nhật lại thông tin user mới nhất từ input đăng nhập nếu chưa có
-        let owner = creds.user || '';
-        if (!owner && DOM.loginUser) {
-            owner = DOM.loginUser.value.trim();
-        }
-        owner = owner || 'Chung';
+        let owner = creds.user || 'Chung';
 
         setSyncStatus(true, 'Đang gửi dữ liệu...');
 
         try {
             if (AppState.editingId) {
-                // Sửa bản ghi qua PUT ?id=
                 const updatedPayload = {
                     id: AppState.editingId,
                     type,
@@ -499,7 +528,6 @@ const setupEventListeners = () => {
                     };
                 }
             } else {
-                // Thêm bản ghi mới qua POST
                 const newTx = {
                     id: 'tx_' + Date.now() + '_' + Math.random().toString(36).substr(2, 4),
                     type,
@@ -520,13 +548,11 @@ const setupEventListeners = () => {
                 AppState.transactions.unshift(newTx);
             }
 
-            // Đồng bộ bộ nhớ cục bộ làm bản cache
             localStorage.setItem('taichinh_txs', JSON.stringify(AppState.transactions));
             resetTransactionForm();
             updateUI();
         } catch (err) {
             console.error('Lỗi khi gửi giao dịch:', err);
-            // Bắt lỗi xác thực hoặc lỗi chung từ API
             if (err.message && (err.message.includes('401') || err.message.toLowerCase().includes('sai tên đăng nhập'))) {
                 if (DOM.loginModal) {
                     DOM.loginModal.classList.remove('hidden');
@@ -550,6 +576,7 @@ const setupEventListeners = () => {
     // Nút đẩy dữ liệu cũ từ máy lên server
     if (DOM.btnSyncLocal) {
         DOM.btnSyncLocal.addEventListener('click', async () => {
+            if (!checkAuthAndControlUI()) return;
             const localRaw = localStorage.getItem('taichinh_txs');
             const localTxs = localRaw ? JSON.parse(localRaw) : [];
             if (!localTxs.length) {
@@ -585,7 +612,7 @@ const setupEventListeners = () => {
                 if (confirm(`Bạn đang đăng nhập là "${user}". Bạn có muốn đăng xuất không?`)) {
                     if (window.DB) window.DB.setUserCredentials('', '');
                     updateUserUI();
-                    fetchTransactions().then(updateUI);
+                    checkAuthAndControlUI();
                 }
             } else {
                 if (DOM.loginModal) DOM.loginModal.classList.remove('hidden');
@@ -595,6 +622,11 @@ const setupEventListeners = () => {
 
     if (DOM.btnCloseLoginModal) {
         DOM.btnCloseLoginModal.addEventListener('click', () => {
+            const { user, key } = window.DB ? window.DB.getUserCredentials() : { user: '', key: '' };
+            if (!user || !key) {
+                alert('Bạn bắt buộc phải đăng nhập để sử dụng ứng dụng!');
+                return;
+            }
             if (DOM.loginModal) DOM.loginModal.classList.add('hidden');
         });
     }
@@ -614,73 +646,94 @@ const setupEventListeners = () => {
                 window.DB.setUserCredentials(user, key);
             }
 
-            DOM.loginModal.classList.add('hidden');
-            DOM.loginForm.reset();
-            updateUserUI();
-
-            setSyncStatus(true, 'Đang đăng nhập...');
+            setSyncStatus(true, 'Đang xác thực...');
             try {
+                // Test thử gọi API để kiểm tra thông tin đăng nhập có chính xác không
+                if (window.DB && typeof window.DB.getTransactions === 'function') {
+                    await window.DB.getTransactions();
+                }
+
+                if (DOM.loginModal) DOM.loginModal.classList.add('hidden');
+                DOM.loginForm.reset();
+                updateUserUI();
+                checkAuthAndControlUI();
+
+                await loadSettings();
                 await fetchTransactions();
                 updateUI();
-            } catch (err) {
-                alert('Không thể xác thực: ' + err.message);
-            } finally {
                 setSyncStatus(false, 'Đã đồng bộ');
+            } catch (err) {
+                console.error('Đăng nhập thất bại:', err);
+                if (window.DB) window.DB.setUserCredentials('', '');
+                updateUserUI();
+                checkAuthAndControlUI();
+                alert('Tên đăng nhập hoặc mật khẩu không chính xác! Vui lòng thử lại.');
+                setSyncStatus(false, 'Đăng nhập thất bại');
             }
         });
     }
 
     // Chuyển tab thời gian
-    DOM.periodTabs.addEventListener('click', (e) => {
-        const btn = e.target.closest('.period-btn');
-        if (!btn) return;
-        DOM.periodTabs.querySelectorAll('.period-btn').forEach(b => {
-            b.classList.remove('bg-indigo-600', 'text-white', 'shadow-sm', 'active');
-            b.classList.add('text-slate-600');
+    if (DOM.periodTabs) {
+        DOM.periodTabs.addEventListener('click', (e) => {
+            const btn = e.target.closest('.period-btn');
+            if (!btn) return;
+            DOM.periodTabs.querySelectorAll('.period-btn').forEach(b => {
+                b.classList.remove('bg-indigo-600', 'text-white', 'shadow-sm', 'active');
+                b.classList.add('text-slate-600');
+            });
+            btn.classList.add('bg-indigo-600', 'text-white', 'shadow-sm', 'active');
+            btn.classList.remove('text-slate-600');
+            
+            AppState.currentPeriod = btn.getAttribute('data-period');
+            updateUI();
         });
-        btn.classList.add('bg-indigo-600', 'text-white', 'shadow-sm', 'active');
-        btn.classList.remove('text-slate-600');
-        
-        AppState.currentPeriod = btn.getAttribute('data-period');
-        updateUI();
-    });
+    }
 
     // Lọc theo thành viên
-    DOM.filterMember.addEventListener('change', (e) => {
-        AppState.selectedMember = e.target.value;
-        updateUI();
-    });
+    if (DOM.filterMember) {
+        DOM.filterMember.addEventListener('change', (e) => {
+            AppState.selectedMember = e.target.value;
+            updateUI();
+        });
+    }
 
     // Cài đặt hạn mức modal
-    DOM.btnOpenLimitModal.addEventListener('click', () => {
-        DOM.limitModal.classList.remove('hidden');
-    });
+    if (DOM.btnOpenLimitModal) {
+        DOM.btnOpenLimitModal.addEventListener('click', () => {
+            if (!checkAuthAndControlUI()) return;
+            DOM.limitModal.classList.remove('hidden');
+        });
+    }
 
     const closeLimitModal = () => {
         DOM.limitModal.classList.add('hidden');
     };
 
-    DOM.btnCloseLimitModal.addEventListener('click', closeLimitModal);
-    DOM.btnCancelLimitModal.addEventListener('click', closeLimitModal);
+    if (DOM.btnCloseLimitModal) DOM.btnCloseLimitModal.addEventListener('click', closeLimitModal);
+    if (DOM.btnCancelLimitModal) DOM.btnCancelLimitModal.addEventListener('click', closeLimitModal);
 
-    DOM.limitForm.addEventListener('submit', async (e) => {
-        e.preventDefault();
-        const limitVal = parseFloat(DOM.inputTotalLimit.value);
-        if (limitVal && limitVal > 0) {
-            AppState.monthlyBudget = limitVal;
-            setSyncStatus(true, 'Đang lưu hạn mức...');
-            if (window.DB && typeof window.DB.saveBudget === 'function') {
-                try {
-                    await window.DB.saveBudget(limitVal);
-                } catch (err) {
-                    console.error(err);
+    if (DOM.limitForm) {
+        DOM.limitForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            if (!checkAuthAndControlUI()) return;
+            const limitVal = parseFloat(DOM.inputTotalLimit.value);
+            if (limitVal && limitVal > 0) {
+                AppState.monthlyBudget = limitVal;
+                setSyncStatus(true, 'Đang lưu hạn mức...');
+                if (window.DB && typeof window.DB.saveBudget === 'function') {
+                    try {
+                        await window.DB.saveBudget(limitVal);
+                    } catch (err) {
+                        console.error(err);
+                    }
                 }
+                setSyncStatus(false, 'Đã đồng bộ');
+                closeLimitModal();
+                updateUI();
             }
-            setSyncStatus(false, 'Đã đồng bộ');
-            closeLimitModal();
-            updateUI();
-        }
-    });
+        });
+    }
 };
 
 document.addEventListener('DOMContentLoaded', initApp);
