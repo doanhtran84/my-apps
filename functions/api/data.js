@@ -8,18 +8,18 @@ export async function onRequest({ request, env }) {
   const id = new URL(request.url).searchParams.get("id");
 
   if (request.method === "GET") {
-    const { results } = await env.DB.prepare("SELECT id, data, owner FROM records WHERE app=? ORDER BY created_at").bind(app).all();
+    const { results } = await env.APPS_DB.prepare("SELECT id, data, owner FROM records WHERE app=? ORDER BY created_at").bind(app).all();
     return Response.json(results.map((r) => ({ ...JSON.parse(r.data), id: r.id, owner: r.owner, mine: r.owner === user })));
   }
   if (request.method === "POST") {
     const newId = crypto.randomUUID();
-    await env.DB.prepare("INSERT INTO records VALUES (?,?,?,?,?,?)")
+    await env.APPS_DB.prepare("INSERT INTO records VALUES (?,?,?,?,?,?)")
       .bind(newId, app, JSON.stringify(await request.json()), user, Date.now(), Date.now())
       .run();
     return Response.json({ id: newId });
   }
   if (request.method === "PUT") {
-    const res = await env.DB.prepare("UPDATE records SET data=?, updated_at=? WHERE id=? AND app=? AND owner=?")
+    const res = await env.APPS_DB.prepare("UPDATE records SET data=?, updated_at=? WHERE id=? AND app=? AND owner=?")
       .bind(JSON.stringify(await request.json()), Date.now(), id, app, user)
       .run();
     return res.meta.changes ? Response.json({ ok: true }) : new Response("Forbidden", { status: 403 });
