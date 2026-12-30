@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="vi" class="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tesp App - Ứng dụng ghi chú đơn giản</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        dark: {
+                            bg: '#1a202c',
+                            card: '#2d3748',
+                            text: '#f7fafc',
+                            border: '#4a5568'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <!-- FontAwesome for Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body class="bg-gray-50 dark:bg-dark-bg text-gray-800 dark:text-dark-text min-h-screen transition-colors duration-300 flex flex-col">
+
+    <!-- Header -->
+    <header class="bg-white dark:bg-dark-card shadow-sm transition-colors duration-300">
+        <div class="max-w-4xl mx-auto px-4 py-4 flex justify-between items-center">
+            <div class="flex items-center space-x-2">
+                <div class="bg-indigo-600 text-white p-2 rounded-lg font-bold text-xl flex items-center justify-center w-10 h-10">
+                    <i class="fa-solid fa-note-sticky"></i>
+                </div>
+                <h1 class="text-2xl font-bold bg-gradient-to-r from-indigo-500 to-purple-600 bg-clip-text text-transparent">Tesp App</h1>
+            </div>
+            <button id="darkModeToggle" class="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors focus:outline-none" aria-label="Chuyển đổi giao diện">
+                <i class="fa-solid fa-moon dark:hidden text-xl text-gray-600"></i>
+                <i class="fa-solid fa-sun hidden dark:block text-xl text-yellow-400"></i>
+            </button>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="max-w-4xl mx-auto px-4 py-8 flex-grow w-full">
+        
+        <!-- Note Input Form -->
+        <section class="bg-white dark:bg-dark-card rounded-2xl shadow-md p-6 mb-8 transition-colors duration-300 border border-gray-100 dark:border-dark-border">
+            <h2 id="formTitle" class="text-lg font-semibold mb-4 text-indigo-600 dark:text-indigo-400 flex items-center gap-2">
+                <i class="fa-solid fa-plus-circle"></i> Thêm ghi chú mới
+            </h2>
+            <form id="noteForm" class="space-y-4">
+                <input type="hidden" id="noteId">
+                <div>
+                    <input type="text" id="noteTitle" placeholder="Tiêu đề ghi chú..." 
+                        class="w-full px-4 py-2 rounded-xl border border-gray-300 dark:border-dark-border bg-transparent focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-all font-medium"
+                        required>
+                </div>
+                <div>
+                    <textarea id="noteContent" rows="3" placeholder="Viết nội dung ghi chú ở đây..." 
+                        class="w-full px-4 py-2 rounded-xl border border-gray-300 dark:border-dark-border bg-transparent focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-all resize-none"
+                        required></textarea>
+                </div>
+                <div class="flex justify-end space-x-2">
+                    <button type="button" id="cancelEdit" class="hidden px-5 py-2 rounded-xl bg-gray-300 dark:bg-gray-700 text-gray-700 dark:text-gray-200 font-medium hover:opacity-90 transition-opacity">
+                        Hủy
+                    </button>
+                    <button type="submit" id="submitBtn" class="px-6 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-medium shadow-lg shadow-indigo-500/30 transition-all flex items-center gap-2">
+                        <i class="fa-solid fa-check"></i> Lưu ghi chú
+                    </button>
+                </div>
+            </form>
+        </section>
+
+        <!-- Notes List Section -->
+        <section>
+            <div class="flex justify-between items-center mb-4">
+                <h2 class="text-xl font-bold flex items-center gap-2">
+                    <i class="fa-solid fa-list"></i> Danh sách ghi chú
+                </h2>
+                <span id="noteCount" class="text-sm px-3 py-1 rounded-full bg-indigo-100 dark:bg-indigo-900/50 text-indigo-600 dark:text-indigo-300 font-medium">0 ghi chú</span>
+            </div>
+            
+            <!-- Empty State -->
+            <div id="emptyState" class="text-center py-12 hidden">
+                <div class="text-6{-xl} text-gray-300 dark:text-gray-600 mb-3">
+                    <i class="fa-solid fa-clipboard-question"></i>
+                </div>
+                <p class="text-gray-500 dark:text-gray-400">Chưa có ghi chú nào. Hãy tạo ghi chú đầu tiên của bạn!</p>
+            </div>
+
+            <!-- Notes Grid -->
+            <div id="notesContainer" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <!-- Notes will be injected here by JS -->
+            </div>
+        </section>
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-white dark:bg-dark-card border-t border-gray-200 dark:border-dark-border py-4 text-center text-sm text-gray-500 dark:text-gray-400 transition-colors duration-300">
+        <p>Tesp App &copy; 2023 - Lưu trữ trực tiếp trên trình duyệt của bạn.</p>
+    </footer>
+
+    <!-- JavaScript Logic -->
+    <script>
+        // DOM Elements
+        const noteForm = document.getElementById('noteForm');
+        const noteIdInput = document.getElementById('noteId');
+        const noteTitleInput = document.getElementById('noteTitle');
+        const noteContentInput = document.getElementById('noteContent');
+        const notesContainer = document.getElementById('notesContainer');
+        const emptyState = document.getElementById('emptyState');
+        const noteCount = document.getElementById('noteCount');
+        const submitBtn = document.getElementById('submitBtn');
+        const cancelEditBtn = document.getElementById('cancelEdit');
+        const formTitle = document.getElementById('formTitle');
+        const darkModeToggle = document.getElementById('darkModeToggle');
+
+        // State
+        let notes = JSON.parse(localStorage.getItem('tesp_notes')) || [];
+
+        // Dark Mode Initialization
+        if (localStorage.getItem('theme') === 'dark' || (!('theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+            document.documentElement.classList.add('dark');
+        } else {
+            document.documentElement.classList.remove('dark');
+        }
+
+        // Toggle Dark Mode
+        darkModeToggle.addEventListener('click', () => {
+            if (document.documentElement.classList.contains('dark')) {
+                document.documentElement.classList.remove('dark');
+                localStorage.setItem('theme', 'light');
+            } else {
+                document.documentElement.classList.add('dark');
+                localStorage.setItem('theme', 'dark');
+            }
+        });
+
+        // Format Date
+        function formatDate(dateString) {
+            const options = { year: 'numeric', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' };
+            return new Date(dateString).toLocaleDateString('vi-VN', options);
+        }
+
+        // Render Notes
+        function renderNotes() {
+            notesContainer.innerHTML = '';
+            
+            if (notes.length === 0) {
+                emptyState.classList.remove('hidden');
+                noteCount.textContent = '0 ghi chú';
+                return;
+            }
+
+            emptyState.classList.add('hidden');
+            noteCount.textContent = `${notes.length} ghi chú`;
+
+            // Sort by newest first
+            const sortedNotes = [...notes].sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt));
+
+            sortedNotes.forEach(note => {
+                const noteCard = document.createElement('div');
+                noteCard.className = 'bg-white dark:bg-dark-card rounded-2xl p-5 shadow-sm hover:shadow-md transition-all border border-gray-100 dark:border-dark-border flex flex-col justify-between group';
+                
+                noteCard.innerHTML = `
+                    <div>
+                        <div class="flex justify-between items-start gap-2 mb-2">
+                            <h3 class="font-bold text-lg text-gray-800 dark:text-dark-text break-words">${escapeHTML(note.title)}</h3>
+                            <div class="flex items-center space-x-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                                <button onclick="editNote('${note.id}')" class="p-1.5 text-gray-500 hover:text-indigo-600 dark:hover:text-indigo-400 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors" title="Sửa">
+                                    <i class="fa-solid fa-pen-to-square"></i>
+                                </button>
+                                <button onclick="deleteNote('${note.id}')" class="p-1.5 text-gray-500 hover:text-red-600 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors" title="Xóa">
+                                    <i class="fa-solid fa-trash"></i>
+                                </button>
+                            </div>
+                        </div>
+                        <p class="text-gray-600 dark:text-gray-300 whitespace-pre-wrap break-words text-sm mb-4">${escapeHTML(note.content)}</p>
+                    </div>
+                    <div class="text-xs text-gray-400 dark:text-gray-500 pt-3 border-t border-gray-100 dark:border-dark-border flex items-center gap-1">
+                        <i class="fa-regular fa-clock"></i> ${formatDate(note.updatedAt)}
+                    </div>
+                `;
+                
+                notesContainer.appendChild(noteCard);
+            });
+        }
+
+        // Save to LocalStorage
+        function saveToLocalStorage() {
+            localStorage.setItem('tesp_notes', JSON.stringify(notes));
+        }
+
+        // Add or Update Note
+        noteForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            
+            const id = noteIdInput.value;
+            const title = noteTitleInput.value.trim();
+            const content = noteContentInput.value.trim();
+
+            if (!title || !content) return;
+
+            if (id) {
+                // Update
+                notes = notes.map(note => {
+                    if (note.id === id) {
+                        return { ...note, title, content, updatedAt: new Date().toISOString() };
+                    }
+                    return note;
+                });
+            } else {
+                // Add new
+                const newNote = {
+                    id: Date.now().toString(),
+                    title,
+                    content,
+                    updatedAt: new Date().toISOString()
+                };
+                notes.push(newNote);
+            }
+
+            saveToLocalStorage();
+            renderNotes();
+            resetForm();
+        });
+
+        // Edit Note
+        window.editNote = function(id) {
+            const note = notes.find(n => n.id === id);
+            if (!note) return;
+
+            noteIdInput.value = note.id;
+            noteTitleInput.value = note.title;
+            noteContentInput.value = note.content;
+            
+            formTitle.innerHTML = '<i class="fa-solid fa-pen-to-square"></i> Sửa ghi chú';
+            submitBtn.innerHTML = '<i class="fa-solid fa-floppy-disk"></i> Cập nhật';
+            cancelEditBtn.classList.remove('hidden');
+
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        // Delete Note
+        window.deleteNote = function(id) {
+            if (confirm('Bạn có chắc chắn muốn xóa ghi chú này không?')) {
+                notes = notes.filter(note => note.id !== id);
+                saveToLocalStorage();
+                renderNotes();
+                
+                // If currently editing the deleted note, reset form
+                if (noteIdInput.value === id) {
+                    resetForm();
+                }
+            }
+        }
+
+        // Cancel Edit
+        cancelEditBtn.addEventListener('click', resetForm);
+
+        function resetForm() {
+            noteForm.reset();
+            noteIdInput.value = '';
+            formTitle.innerHTML = '<i class="fa-solid fa-plus-circle"></i> Thêm ghi chú mới';
+            submitBtn.innerHTML = '<i class="fa-solid fa-check"></i> Lưu ghi chú';
+            cancelEditBtn.classList.add('hidden');
+        }
+
+        // Helper to prevent XSS
+        function escapeHTML(str) {
+            return str.replace(/[&<>'"]/g, 
+                tag => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[tag] || tag)
+            );
+        }
+
+        // Initial render
+        renderNotes();
+    </script>
+</body>
+</html>
