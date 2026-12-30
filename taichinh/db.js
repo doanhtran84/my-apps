@@ -18,6 +18,17 @@ const DB = {
         localStorage.setItem('taichinh_key', key);
     },
 
+    // Kích hoạt modal đăng nhập nếu có trên giao diện
+    triggerLoginModal(message) {
+        const loginModal = document.getElementById('loginModal');
+        if (loginModal) {
+            loginModal.classList.remove('hidden');
+        }
+        if (message) {
+            console.warn(message);
+        }
+    },
+
     async request(method, endpoint = '', data = null, queryParams = {}) {
         const { user, key } = this.getUserCredentials();
         const headers = {
@@ -45,20 +56,20 @@ const DB = {
             const response = await fetch(url, options);
             if (!response.ok) {
                 if (response.status === 401) {
-                    throw new Error('Xác thực thất bại (Sai tên hoặc mật khẩu).');
+                    this.triggerLoginModal('Xác thực thất bại (401 Unauthorized). Vui lòng kiểm tra lại tên đăng nhập hoặc mật khẩu.');
+                    throw new Error('Sai tên đăng nhập hoặc mật khẩu (HTTP 401 Unauthorized).');
                 }
                 throw new Error(`HTTP Error: ${response.status}`);
             }
             const text = await response.text();
             return text ? JSON.parse(text) : null;
         } catch (error) {
-            console.warn('API Request failed, fallback to localStorage:', error.message);
+            console.warn('API Request failed:', error.message);
             throw error;
         }
     },
 
     async init() {
-        // Kiểm tra kết nối hoặc khởi tạo dữ liệu cục bộ nếu cần
         if (!localStorage.getItem('taichinh_txs')) {
             localStorage.setItem('taichinh_txs', JSON.stringify([]));
         }
