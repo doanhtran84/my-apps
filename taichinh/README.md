@@ -5,7 +5,7 @@
 ---
 
 ## Kiến trúc
-- **Frontend**: Single Page Application sử dụng HTML5, TailwindCSS (CDN), Chart.js cho biểu đồ và FontAwesome cho biểu tượng.
+- **Frontend**: Single Page Application sử dụng HTML5, TailwindCSS (CDN), Chart.js cho biểu đồ và FontAwesome cho biểu tượng (`index.html`, `style.css`).
 - **Tầng dữ liệu (`db.js`)**: Giao tiếp với API backend tại `/api/data` kèm header xác thực `X-User` và `X-Key`, kết hợp lưu trữ và dự phòng dữ liệu qua `LocalStorage`.
 - **Quản lý trạng thái & Giao diện (`app.js`)**: Xử lý logic nghiệp vụ, bộ lọc theo kỳ báo cáo/thành viên, vẽ biểu đồ, kiểm soát cảnh báo hạn mức và xác thực người dùng.
 
