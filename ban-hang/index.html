@@ -258,7 +258,10 @@
         </div>
 
     </div>
-
+<script>
+  window.addEventListener("error", (e) => alert("Lỗi JS: " + (e.message || "không tải được " + (e.target.src || e.target.href))), true);
+  window.addEventListener("unhandledrejection", (e) => alert("Lỗi: " + e.reason));
+</script>
     <script src="app.js"></script>
 </body>
 </html>
