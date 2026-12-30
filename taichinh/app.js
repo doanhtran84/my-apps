@@ -464,7 +464,13 @@ const setupEventListeners = () => {
         }
 
         const creds = window.DB ? window.DB.getUserCredentials() : { user: '' };
-        const owner = creds.user || 'Chung';
+        
+        // Đảm bảo cập nhật lại thông tin user mới nhất từ input đăng nhập nếu chưa có
+        let owner = creds.user || '';
+        if (!owner && DOM.loginUser) {
+            owner = DOM.loginUser.value.trim();
+        }
+        owner = owner || 'Chung';
 
         setSyncStatus(true, 'Đang gửi dữ liệu...');
 
@@ -519,7 +525,16 @@ const setupEventListeners = () => {
             resetTransactionForm();
             updateUI();
         } catch (err) {
-            alert('Lỗi thao tác dữ liệu: ' + err.message);
+            console.error('Lỗi khi gửi giao dịch:', err);
+            // Bắt lỗi xác thực hoặc lỗi chung từ API
+            if (err.message && (err.message.includes('401') || err.message.toLowerCase().includes('sai tên đăng nhập'))) {
+                if (DOM.loginModal) {
+                    DOM.loginModal.classList.remove('hidden');
+                }
+                alert('Xác thực thất bại! Vui lòng kiểm tra lại tên đăng nhập hoặc mật khẩu.');
+            } else {
+                alert('Lỗi thao tác dữ liệu: ' + err.message);
+            }
         } finally {
             setSyncStatus(false, 'Đã đồng bộ');
         }
