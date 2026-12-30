@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quản Lý Tài Chính Gia Đình</title>
+    <!-- TailwindCSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- FontAwesome CDN -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="style.css">
+</head>
+<body class="bg-slate-50 text-slate-800 antialiased font-sans">
+    <div class="min-h-screen flex flex-col">
+        <!-- Header -->
+        <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                <div class="flex justify-between items-center h-16">
+                    <div class="flex items-center gap-3">
+                        <div class="bg-indigo-600 text-white p-2 rounded-lg flex items-center justify-center">
+                            <i class="fa-solid fa-wallet text-xl"></i>
+                        </div>
+                        <div>
+                            <h1 class="text-xl font-bold text-slate-900 leading-none">TàiChính Family</h1>
+                            <span class="text-xs text-slate-500">Cloudflare D1 SQLite Cloud</span>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-3">
+                        <span id="syncStatus" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
+                            <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span> Đồng bộ
+                        </span>
+                        <button id="btnOpenLimitModal" class="px-3 py-2 text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors flex items-center gap-2">
+                            <i class="fa-solid fa-sliders"></i> Cài đặt hạn mức
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <!-- Main Content -->
+        <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+            <!-- Cảnh Báo Hạn Mức Section (Hiển thị động nếu vượt 80%) -->
+            <section id="budgetAlertsContainer" class="space-y-3 hidden">
+                <!-- Template Alert Item sẽ được render từ app.js -->
+            </section>
+
+            <!-- Dashboard Overview Cards -->
+            <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between">
+                    <div>
+                        <p class="text-xs font-medium text-slate-500 uppercase tracking-wider">Tổng Thu Nhập</p>
+                        <h3 id="statTotalIncome" class="text-2xl font-bold text-emerald-600 mt-1">0 ₫</h3>
+                    </div>
+                    <div class="w-12 h-12 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center text-xl">
+                        <i class="fa-solid fa-arrow-down-long"></i>
+                    </div>
+                </div>
+                <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between">
+                    <div>
+                        <p class="text-xs font-medium text-slate-500 uppercase tracking-wider">Tổng Chi Tiêu</p>
+                        <h3 id="statTotalExpense" class="text-2xl font-bold text-rose-600 mt-1">0 ₫</h3>
+                    </div>
+                    <div class="w-12 h-12 rounded-lg bg-rose-50 text-rose-600 flex items-center justify-center text-xl">
+                        <i class="fa-solid fa-arrow-up-long"></i>
+                    </div>
+                </div>
+                <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between">
+                    <div>
+                        <p class="text-xs font-medium text-slate-500 uppercase tracking-wider">Số Dư Hiện Tại</p>
+                        <h3 id="statBalance" class="text-2xl font-bold text-indigo-600 mt-1">0 ₫</h3>
+                    </div>
+                    <div class="w-12 h-12 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center text-xl">
+                        <i class="fa-solid fa-scale-balanced"></i>
+                    </div>
+                </div>
+                <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between">
+                    <div>
+                        <p class="text-xs font-medium text-slate-500 uppercase tracking-wider">Hạn Mức Tháng</p>
+                        <h3 id="statBudgetUsed" class="text-2xl font-bold text-amber-600 mt-1">0%</h3>
+                    </div>
+                    <div class="w-12 h-12 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center text-xl">
+                        <i class="fa-solid fa-bullseye"></i>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Grid Thao tác: Form nhập liệu & Bộ lọc kỳ báo cáo -->
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <!-- Form Nhập Liệu Giao Dịch -->
+                <section class="lg:col-span-1 bg-white p-6 rounded-xl border border-slate-200 shadow-sm flex flex-col justify-between">
+                    <div>
+                        <h2 class="text-lg font-bold text-slate-900 mb-4 flex items-center gap-2">
+                            <i class="fa-solid fa-plus-circle text-indigo-600"></i> Thêm Giao Dịch Mới
+                        </h2>
+                        <form id="transactionForm" class="space-y-4">
+                            <!-- Loại giao dịch -->
+                            <div>
+                                <label class="block text-xs font-medium text-slate-600 mb-1">Loại giao dịch</label>
+                                <div class="grid grid-cols-2 gap-2">
+                                    <label class="cursor-pointer">
+                                        <input type="radio" name="type" value="expense" checked class="peer sr-only">
+                                        <div class="p-2.5 text-center text-sm font-medium rounded-lg border border-slate-200 peer-checked:bg-rose-50 peer-checked:text-rose-600 peer-checked:border-rose-400 transition-all">
+                                            <i class="fa-solid fa-minus text-xs mr-1"></i> Khoản Chi
+                                        </div>
+                                    </label>
+                                    <label class="cursor-pointer">
+                                        <input type="radio" name="type" value="income" class="peer sr-only">
+                                        <div class="p-2.5 text-center text-sm font-medium rounded-lg border border-slate-200 peer-checked:bg-emerald-50 peer-checked:text-emerald-600 peer-checked:border-emerald-400 transition-all">
+                                            <i class="fa-solid fa-plus text-xs mr-1"></i> Khoản Thu
+                                        </div>
+                                    </label>
+                                </div>
+                            </div>
+
+                            <!-- Số tiền -->
+                            <div>
+                                <label class="block text-xs font-medium text-slate-600 mb-1">Số tiền (VNĐ)</label>
+                                <input type="number" id="txAmount" required min="1" step="1000" placeholder="VD: 50000" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
+                            </div>
+
+                            <!-- Danh mục -->
+                            <div>
+                                <label class="block text-xs font-medium text-slate-600 mb-1">Danh mục</label>
+                                <select id="txCategory" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
+                                    <option value="" disabled selected>Chọn danh mục</option>
+                                    <optgroup label="Chi tiêu">
+                                        <option value="Ăn uống">Ăn uống</option>
+                                        <option value="Nhà cửa & Hóa đơn">Nhà cửa & Hóa đơn</option>
+                                        <option value="Đi lại">Đi lại</option>
+                                        <option value="Giáo dục & Con cái">Giáo dục & Con cái</option>
+                                        <option value="Mua sắm & Giải trí">Mua sắm & Giải trí</option>
+                                        <option value="Y tế & Sức khỏe">Y tế & Sức khỏe</option>
+                                    </optgroup>
+                                    <optgroup label="Thu nhập">
+                                        <option value="Lương">Lương</option>
+                                        <option value="Thưởng">Thưởng</option>
+                                        <option value="Đầu tư & Kinh doanh">Đầu tư & Kinh doanh</option>
+                                        <option value="Thu khác">Thu khác</option>
+                                    </optgroup>
+                                </select>
+                            </div>
+
+                            <!-- Thành viên thực hiện -->
+                            <div>
+                                <label class="block text-xs font-medium text-slate-600 mb-1">Thành viên thực hiện</label>
+                                <select id="txMember" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
+                                    <option value="Bố">Bố</option>
+                                    <option value="Mẹ">Mẹ</option>
+                                    <option value="Con cái">Con cái</option>
+                                    <option value="Chung cả gia đình">Chung cả gia đình</option>
+                                </select>
+                            </div>
+
+                            <!-- Ngày giao dịch -->
+                            <div>
+                                <label class="block text-xs font-medium text-slate-600 mb-1">Thời gian</label>
+                                <input type="date" id="txDate" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
+                            </div>
+
+                            <!-- Ghi chú -->
+                            <div>
+                                <label class="block text-xs font-medium text-slate-600 mb-1">Ghi chú (tùy chọn)</label>
+                                <input type="text" id="txNote" placeholder="Ghi chú thêm..." class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
+                            </div>
+
+                            <button type="submit" class="w-full py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-medium text-sm rounded-lg shadow-sm transition duration-150">
+                                Lưu giao dịch
+                            </button>
+                        </form>
+                    </div>
+                </section>
+
+                <!-- Báo Cáo & Biểu Đồ Thống Kê -->
+                <section class="lg:col-span-2 space-y-6">
+                    <!-- Thanh điều khiển lọc kỳ báo cáo -->
+                    <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-3">
+                        <div class="flex items-center gap-2">
+                            <span class="text-sm font-semibold text-slate-700">Kỳ báo cáo:</span>
+                            <div class="inline-flex rounded-lg border border-slate-200 p-1 bg-slate-50" id="periodTabs">
+                                <button data-period="week" class="period-btn px-3 py-1 rounded text-xs font-medium text-slate-600 hover:text-slate-900 transition-colors">Tuần</button>
+                                <button data-period="month" class="period-btn active px-3 py-1 rounded text-xs font-medium bg-indigo-600 text-white shadow-sm transition-colors">Tháng</button>
+                                <button data-period="quarter" class="period-btn px-3 py-1 rounded text-xs font-medium text-slate-600 hover:text-slate-900 transition-colors">Quý</button>
+                                <button data-period="halfYear" class="period-btn px-3 py-1 rounded text-xs font-medium text-slate-600 hover:text-slate-900 transition-colors">6 Tháng</button>
+                                <button data-period="year" class="period-btn px-3 py-1 rounded text-xs font-medium text-slate-600 hover:text-slate-900 transition-colors">Năm</button>
+                            </div>
+                        </div>
+
+                        <!-- Lọc theo thành viên -->
+                        <div class="flex items-center gap-2">
+                            <span class="text-sm text-slate-500">Thành viên:</span>
+                            <select id="filterMember" class="text-xs border border-slate-300 rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-1 focus:ring-indigo-500">
+                                <option value="all">Tất cả</option>
+                                <option value="Bố">Bố</option>
+                                <option value="Mẹ">Mẹ</option>
+                                <option value="Con cái">Con cái</option>
+                                <option value="Chung cả gia đình">Chung</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- Charts Grid -->
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <!-- Biểu đồ cột Thu - Chi -->
+                        <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex flex-col">
+                            <h3 class="text-sm font-bold text-slate-800 mb-3 flex items-center justify-between">
+                                <span>So sánh Thu - Chi</span>
+                                <i class="fa-solid fa-chart-column text-slate-400"></i>
+                            </h3>
+                            <div class="relative flex-1 min-h-[220px]">
+                                <canvas id="barChartComparison"></canvas>
+                            </div>
+                        </div>
+
+                        <!-- Biểu đồ tròn Tỷ trọng chi tiêu theo danh mục -->
+                        <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex flex-col">
+                            <h3 class="text-sm font-bold text-slate-800 mb-3 flex items-center justify-between">
+                                <span>Tỷ trọng theo danh mục</span>
+                                <i class="fa-solid fa-chart-pie text-slate-400"></i>
+                            </h3>
+                            <div class="relative flex-1 min-h-[220px]">
+                                <canvas id="doughnutChartCategory"></canvas>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Bảng Danh Sách Giao Dịch Gần Đây -->
+                    <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+                        <div class="p-4 border-b border-slate-100 flex items-center justify-between">
+                            <h3 class="text-sm font-bold text-slate-800">Lịch sử giao dịch</h3>
+                            <span id="txCountBadge" class="text-xs bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full font-medium">0 bản ghi</span>
+                        </div>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left text-sm">
+                                <thead class="bg-slate-50 text-xs uppercase text-slate-400 font-semibold border-b border-slate-100">
+                                    <tr>
+                                        <th class="px-4 py-3">Ngày</th>
+                                        <th class="px-4 py-3">Danh mục / Mô tả</th>
+                                        <th class="px-4 py-3">Thành viên</th>
+                                        <th class="px-4 py-3 text-right">Số tiền</th>
+                                        <th class="px-4 py-3 text-center">Thao tác</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="txTableBody" class="divide-y divide-slate-100">
+                                    <!-- Render hàng loạt từ app.js -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+            </div>
+        </main>
+
+        <!-- Modal Cài Đặt Hạn Mức -->
+        <div id="limitModal" class="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-50 flex items-center justify-center hidden">
+            <div class="bg-white rounded-xl max-w-md w-full mx-4 overflow-hidden shadow-xl border border-slate-100 animate-in fade-in zoom-in duration-150">
+                <div class="px-6 py-4 border-b border-slate-100 flex justify-between items-center">
+                    <h3 class="font-bold text-slate-800 text-base">Cài đặt hạn mức ngân sách tháng</h3>
+                    <button id="btnCloseLimitModal" class="text-slate-400 hover:text-slate-600">
+                        <i class="fa-solid fa-xmark text-lg"></i>
+                    </button>
+                </div>
+                <form id="limitForm" class="p-6 space-y-4">
+                    <div>
+                        <label class="block text-xs font-medium text-slate-600 mb-1">Hạn mức chi tiêu tổng (VNĐ / Tháng)</label>
+                        <input type="number" id="inputTotalLimit" required min="100000" step="100000" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500" placeholder="VD: 15000000">
+                        <p class="text-xs text-slate-400 mt-1">Cảnh báo sẽ tự động bật khi bạn tiêu dùng vượt quá 80% hạn mức này.</p>
+                    </div>
+                    <div class="flex justify-end gap-2 pt-2">
+                        <button type="button" id="btnCancelLimitModal" class="px-4 py-2 text-sm border border-slate-200 text-slate-600 rounded-lg hover:bg-slate-50 font-medium">Hủy</button>
+                        <button type="submit" class="px-4 py-2 text-sm bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-medium">Lưu cài đặt</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Footer -->
+        <footer class="bg-white border-t border-slate-200 py-4 mt-auto">
+            <div class="max-w-7xl mx-auto px-4 text-center text-xs text-slate-400">
+                &copy; 2025 Quản Lý Tài Chính Gia Đình &bull; Kết nối SQLite qua Cloudflare Workers & D1
+            </div>
+        </footer>
+    </div>
+
+    <!-- Scripts -->
+    <script src="db.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>
