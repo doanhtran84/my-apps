@@ -186,7 +186,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (response.status === 401 || response.status === 403) {
                 // Unauthorized
                 btnLogout.click();
-                throw.newError('Phiên đăng nhập hết hạn');
+                throw new Error('Phiên đăng nhập hết hạn');
             }
             if (!response.ok) {
                 throw new Error('Lỗi kết nối API');
