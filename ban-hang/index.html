@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Quản Lý Quán Cà Phê & Nước Ép</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body class="bg-gray-100 font-sans antialiased text-gray-800 flex justify-center items-center min-h-screen">
+
+    <!-- Container tối ưu cho mobile -->
+    <div class="w-full max-w-md bg-white min-h-screen sm:min-h-[850px] sm:rounded-3xl sm:shadow-2xl flex flex-col relative overflow-hidden">
+
+        <!-- MÀN HÌNH ĐĂNG NHẬP -->
+        <div id="login-screen" class="absolute inset-0 bg-white z-50 flex flex-col justify-center p-6 transition-opacity duration-300">
+            <div class="text-center mb-8">
+                <div class="w-20 h-20 bg-amber-600 text-white rounded-full flex items-center justify-center text-3xl mx-auto mb-4 shadow-lg">
+                    <i class="fa-solid fa-mug-hot"></i>
+                </div>
+                <h1 class="text-2xl font-bold text-gray-900">Đăng Nhập Quản Lý</h1>
+                <p class="text-sm text-gray-500 mt-1">Hệ thống bán hàng 1 người dùng</p>
+            </div>
+
+            <form id="login-form" class="space-y-4">
+                <div>
+                    <label class="block text-xs font-semibold text-gray-600 uppercase mb-1">Tên đăng nhập</label>
+                    <div class="relative">
+                        <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-gray-400"><i class="fa-solid fa-user"></i></span>
+                        <input type="text" id="username" required class="w-full pl-10 pr-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-amber-600 transition" placeholder="Nhập tên đăng nhập...">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-gray-600 uppercase mb-1">Mật khẩu</label>
+                    <div class="relative">
+                        <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-gray-400"><i class="fa-solid fa-lock"></i></span>
+                        <input type="password" id="password" required class="w-full pl-10 pr-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-amber-600 transition" placeholder="Nhập mật khẩu...">
+                    </div>
+                </div>
+
+                <div id="login-error" class="text-red-500 text-xs text-center hidden font-medium"></div>
+
+                <button type="submit" class="w-full bg-amber-600 hover:bg-amber-700 text-white font-medium py-3 rounded-xl shadow-md transition active:scale-[0.98]">
+                    Đăng Nhập
+                </button>
+            </form>
+            <div class="text-center mt-6 text-xs text-gray-400">
+                Mặc định: admin / 123456
+            </div>
+        </div>
+
+        <!-- MÀN HÌNH QUẢN LÝ MÓN -->
+        <div id="main-screen" class="flex-1 flex flex-col h-full hidden">
+            <!-- Header -->
+            <header class="bg-amber-600 text-white px-4 py-4 flex justify-between items-center shadow-md">
+                <div class="flex items-center space-x-3">
+                    <div class="w-10 h-10 bg-amber-700 rounded-full flex items-center justify-center font-bold">
+                        <i class="fa-solid fa-store"></i>
+                    </div>
+                    <div>
+                        <h2 class="font-bold text-base leading-tight">Quản Lý Món</h2>
+                        <p class="text-xs text-amber-200">Phiên bản 1 người dùng</p>
+                    </div>
+                </div>
+                <button id="btn-logout" class="text-amber-200 hover:text-white p-2 text-sm transition" title="Đăng xuất">
+                    <i class="fa-solid fa-right-from-bracket text-lg"></i>
+                </button>
+            </header>
+
+            <!-- Tabs Chuyển đổi: Quản lý / Bán hàng / Lịch sử / Báo cáo -->
+            <div class="bg-white border-b border-gray-100 flex overflow-x-auto no-scrollbar">
+                <button id="tab-quan-ly" class="flex-1 py-3 px-2 text-xs sm:text-sm font-semibold text-amber-600 border-b-2 border-amber-600 transition whitespace-nowrap">Quản Lý</button>
+                <button id="tab-ban-hang" class="flex-1 py-3 px-2 text-xs sm:text-sm font-semibold text-gray-500 border-b-2 border-transparent transition whitespace-nowrap">Bán Hàng</button>
+                <button id="tab-lich-su" class="flex-1 py-3 px-2 text-xs sm:text-sm font-semibold text-gray-500 border-b-2 border-transparent transition whitespace-nowrap">Lịch Sử</button>
+                <button id="tab-bao-cao" class="flex-1 py-3 px-2 text-xs sm:text-sm font-semibold text-gray-500 border-b-2 border-transparent transition whitespace-nowrap">Báo Cáo</button>
+            </div>
+
+            <!-- MÀN HÌNH QUẢN LÝ -->
+            <div id="view-quan-ly" class="flex-1 flex flex-col h-full">
+                <!-- Bộ lọc nhóm món -->
+                <div class="bg-white border-b border-gray-100 px-4 py-3">
+                    <div class="flex space-x-2 overflow-x-auto no-scrollbar pb-1" id="category-filters">
+                        <button data-group="Tất cả" class="category-btn px-4 py-1.5 rounded-full text-xs font-medium bg-amber-600 text-white whitespace-nowrap shadow-sm transition">Tất cả</button>
+                        <button data-group="Cà phê" class="category-btn px-4 py-1.5 rounded-full text-xs font-medium bg-gray-100 text-gray-600 whitespace-nowrap transition">Cà phê</button>
+                        <button data-group="Nước ép" class="category-btn px-4 py-1.5 rounded-full text-xs font-medium bg-gray-100 text-gray-600 whitespace-nowrap transition">Nước ép</button>
+                        <button data-group="Đá xay" class="category-btn px-4 py-1.5 rounded-full text-xs font-medium bg-gray-100 text-gray-600 whitespace-nowrap transition">Đá xay</button>
+                        <button data-group="Khác" class="category-btn px-4 py-1.5 rounded-full text-xs font-medium bg-gray-100 text-gray-600 whitespace-nowrap transition">Khác</button>
+                    </div>
+                </div>
+
+                <!-- Danh sách món -->
+                <div class="flex-1 overflow-y-auto p-4 space-y-3 bg-gray-50 pb-20" id="menu-list">
+                    <!-- Render bằng JavaScript -->
+                    <div class="text-center py-10 text-gray-400 text-sm">Đang tải dữ liệu...</div>
+                </div>
+
+                <!-- Nút thêm món mới (Floating Action Button) -->
+                <div class="absolute bottom-6 right-6 z-20">
+                    <button id="btn-open-add-modal" class="w-14 h-14 bg-amber-600 hover:bg-amber-700 text-white rounded-full shadow-lg flex items-center justify-center text-xl transition active:scale-95">
+                        <i class="fa-solid fa-plus"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- MÀN HÌNH BÁN HÀNG -->
+            <div id="view-ban-hang" class="flex-1 flex flex-col h-full hidden bg-gray-50">
+                <div class="flex-1 overflow-y-auto p-4 space-y-4 pb-24">
+                    <!-- Danh sách món active để chọn bán -->
+                    <div>
+                        <h3 class="text-xs font-semibold text-gray-500 uppercase mb-2">Chọn món</h3>
+                        <div id="pos-menu-list" class="grid grid-cols-2 gap-2">
+                            <!-- Render bằng JS -->
+                        </div>
+                    </div>
+
+                    <!-- Giỏ hàng -->
+                    <div class="bg-white rounded-2xl p-4 shadow-sm border border-gray-100">
+                        <h3 class="text-xs font-semibold text-gray-500 uppercase mb-3">Giỏ hàng hiện tại</h3>
+                        <div id="cart-list" class="space-y-3 divide-y divide-gray-50">
+                            <div class="text-center py-6 text-gray-400 text-xs">Chưa có món nào trong giỏ</div>
+                        </div>
+                    </div>
+
+                    <!-- Phương thức thanh toán -->
+                    <div class="bg-white rounded-2xl p-4 shadow-sm border border-gray-100">
+                        <h3 class="text-xs font-semibold text-gray-500 uppercase mb-2">Phương thức thanh toán</h3>
+                        <div class="grid grid-cols-2 gap-2">
+                            <button type="button" data-pay="Tiền mặt" class="pay-method-btn py-2.5 px-4 rounded-xl border border-amber-600 bg-amber-50 text-amber-700 text-xs font-semibold transition flex items-center justify-center space-x-2">
+                                <i class="fa-solid fa-money-bill-wave"></i>
+                                <span>Tiền mặt</span>
+                            </button>
+                            <button type="button" data-pay="Chuyển khoản" class="pay-method-btn py-2.5 px-4 rounded-xl border border-gray-200 bg-white text-gray-600 text-xs font-semibold transition flex items-center justify-center space-x-2">
+                                <i class="fa-solid fa-qrcode"></i>
+                                <span>Chuyển khoản</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Thanh tổng tiền & Thanh toán (Sticky footer) -->
+                <div class="absolute bottom-0 left-0 right-0 bg-white border-t border-gray-100 p-4 shadow-lg">
+                    <div class="flex justify-between items-center mb-3">
+                        <span class="text-xs font-semibold text-gray-500 uppercase">Tổng tiền</span>
+                        <span id="pos-total" class="text-lg font-bold text-amber-600">0 đ</span>
+                    </div>
+                    <button id="btn-checkout" class="w-full bg-amber-600 hover:bg-amber-700 text-white font-medium py-3 rounded-xl shadow-md transition active:scale-[0.98] flex items-center justify-center space-x-2">
+                        <i class="fa-solid fa-check"></i>
+                        <span>Thanh Toán & Lưu Đơn</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- MÀN HÌNH LỊCH SỬ ĐƠN HÀNG -->
+            <div id="view-lich-su" class="flex-1 flex flex-col h-full hidden bg-gray-50">
+                <div class="p-4 bg-white border-b border-gray-100 flex justify-between items-center">
+                    <h3 class="text-xs font-semibold text-gray-500 uppercase">Danh sách đơn hàng</h3>
+                    <button id="btn-refresh-history" class="text-xs text-amber-600 font-medium hover:underline">
+                        <i class="fa-solid fa-rotate-right mr-1"></i>Làm mới
+                    </button>
+                </div>
+                <div class="flex-1 overflow-y-auto p-4 space-y-3" id="history-list">
+                    <div class="text-center py-10 text-gray-400 text-sm">Đang tải lịch sử...</div>
+                </div>
+            </div>
+
+            <!-- MÀN HÌNH BÁO CÁO -->
+            <div id="view-bao-cao" class="flex-1 flex flex-col h-full hidden bg-gray-50">
+                <div class="p-4 bg-white border-b border-gray-100 flex justify-between items-center">
+                    <h3 class="text-xs font-semibold text-gray-500 uppercase">Báo cáo doanh thu (Giờ VN)</h3>
+                    <button id="btn-refresh-report" class="text-xs text-amber-600 font-medium hover:underline">
+                        <i class="fa-solid fa-rotate-right mr-1"></i>Làm mới
+                    </button>
+                </div>
+                <div class="flex-1 overflow-y-auto p-4 space-y-4">
+                    <div class="grid grid-cols-2 gap-3">
+                        <div class="bg-white p-4 rounded-2xl shadow-sm border border-gray-100">
+                            <div class="text-xs text-gray-400 font-medium uppercase">Doanh thu</div>
+                            <div id="report-doanh-thu" class="text-lg font-bold text-amber-600 mt-1">0 đ</div>
+                        </div>
+                        <div class="bg-white p-4 rounded-2xl shadow-sm border border-gray-100">
+                            <div class="text-xs text-gray-400 font-medium uppercase">Số đơn (không hủy)</div>
+                            <div id="report-so-don" class="text-lg font-bold text-gray-900 mt-1">0</div>
+                        </div>
+                    </div>
+
+                    <div class="bg-white p-4 rounded-2xl shadow-sm border border-gray-100 space-y-3">
+                        <h4 class="text-xs font-semibold text-gray-500 uppercase">Hình thức thanh toán</h4>
+                        <div class="flex justify-between items-center text-sm py-1 border-b border-gray-50">
+                            <span class="text-gray-600">Tiền mặt</span>
+                            <span id="report-tien-mat" class="font-bold text-gray-900">0 đ</span>
+                        </div>
+                        <div class="flex justify-between items-center text-sm py-1">
+                            <span class="text-gray-600">Chuyển khoản</span>
+                            <span id="report-chuyen-khoan" class="font-bold text-gray-900">0 đ</span>
+                        </div>
+                    </div>
+
+                    <div class="bg-white p-4 rounded-2xl shadow-sm border border-gray-100 space-y-3">
+                        <h4 class="text-xs font-semibold text-gray-500 uppercase">Món bán chạy</h4>
+                        <div id="report-top-items" class="space-y-2">
+                            <div class="text-center py-4 text-gray-400 text-xs">Chưa có dữ liệu</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- MODAL THÊM / SỬA MÓN -->
+        <div id="item-modal" class="absolute inset-0 bg-black/50 z-50 flex items-end sm:items-center justify-center sm:p-4 hidden transition-opacity">
+            <div class="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl p-6 shadow-2xl transform transition-transform animate-slide-up">
+                <div class="flex justify-between items-center mb-4">
+                    <h3 id="modal-title" class="font-bold text-lg text-gray-900">Thêm Món Mới</h3>
+                    <button id="btn-close-modal" class="text-gray-400 hover:text-gray-600 p-1">
+                        <i class="fa-solid fa-xmark text-xl"></i>
+                    </button>
+                </div>
+
+                <form id="item-form" class="space-y-4">
+                    <input type="hidden" id="item-id">
+                    
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-600 uppercase mb-1">Tên món</label>
+                        <input type="text" id="item-name" required class="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-amber-600 transition" placeholder="VD: Cà phê sữa đá">
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-semibold text-gray-600 uppercase mb-1">Giá (VNĐ)</label>
+                            <input type="number" id="item-price" required min="0" step="1000" class="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-amber-600 transition" placeholder="VD: 25000">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-gray-600 uppercase mb-1">Nhóm</label>
+                            <select id="item-group" class="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-amber-600 transition">
+                                <option value="Cà phê">Cà phê</option>
+                                <option value="Nước ép">Nước ép</option>
+                                <option value="Đá xay">Đá xay</option>
+                                <option value="Khác">Khác</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center justify-between pt-2">
+                        <span class="text-xs font-semibold text-gray-600 uppercase">Trạng thái kinh doanh</span>
+                        <label class="relative inline-flex items-center cursor-pointer">
+                            <input type="checkbox" id="item-active" checked class="sr-only peer">
+                            <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-amber-600"></div>
+                        </label>
+                    </div>
+
+                    <div class="pt-4">
+                        <button type="submit" class="w-full bg-amber-600 hover:bg-amber-700 text-white font-medium py-3 rounded-xl shadow-md transition active:scale-[0.98]">
+                            Lưu Món
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>
