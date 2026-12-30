@@ -71,23 +71,27 @@ document.addEventListener('DOMContentLoaded', () => {
         mainScreen.classList.remove('hidden');
     }
 
-    // Login Handler
-    loginForm.addEventListener('submit', (e) => {
+     // Login Handler
+    loginForm.addEventListener('submit', async (e) => {
         e.preventDefault();
         const user = usernameInput.value.trim();
         const pass = passwordInput.value.trim();
+        loginError.classList.add('hidden');
 
-        if (user === 'admin' && pass === '123456') {
+        try {
+            const res = await fetch(API_URL, { headers: { 'X-User': user, 'X-Key': pass } });
+            if (res.status === 401) throw new Error('Sai tên đăng nhập hoặc mật khẩu!');
+            if (!res.ok) throw new Error(`Lỗi API ${res.status}: ${(await res.text()).slice(0, 200)}`);
+
             currentUser = user;
             currentKey = pass;
-            localStorage.setItem('ban_hang_user', currentUser);
-            localStorage.setItem('ban_hang_key', currentKey);
-            loginError.classList.add('hidden');
+            localStorage.setItem('ban_hang_user', user);
+            localStorage.setItem('ban_hang_key', pass);
             loginForm.reset();
             showMainScreen();
             fetchMenuItems();
-        } else {
-            loginError.textContent = 'Tên đăng nhập hoặc mật khẩu không đúng!';
+        } catch (error) {
+            loginError.textContent = error.message;
             loginError.classList.remove('hidden');
         }
     });
