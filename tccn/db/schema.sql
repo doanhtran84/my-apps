@@ -1,0 +1,50 @@
+PRAGMA foreign_keys = ON;
+
+CREATE TABLE IF NOT EXISTS DanhMuc (
+  id TEXT PRIMARY KEY,
+  ten TEXT NOT NULL,
+  loai TEXT NOT NULL CHECK (loai IN ('HANGHOA','NGUYENLIEU','VATTU')),
+  dvt TEXT NOT NULL,
+  ton_dau REAL NOT NULL DEFAULT 0,
+  gia INTEGER NOT NULL DEFAULT 0,
+  updated_at TEXT NOT NULL,
+  deleted INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS DinhMuc (
+  id TEXT PRIMARY KEY,
+  sp_id TEXT NOT NULL REFERENCES DanhMuc(id),
+  nl_id TEXT NOT NULL REFERENCES DanhMuc(id),
+  so_luong REAL NOT NULL,
+  updated_at TEXT NOT NULL,
+  deleted INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS TaiChinh (
+  id TEXT PRIMARY KEY,
+  ten TEXT NOT NULL,
+  so_du_dau INTEGER NOT NULL DEFAULT 0,
+  updated_at TEXT NOT NULL,
+  deleted INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS TheKho (
+  id TEXT PRIMARY KEY,
+  ngay TEXT NOT NULL,
+  loai TEXT NOT NULL CHECK (loai IN ('NHAP','XUAT','BAN')),
+  hang_id TEXT NOT NULL REFERENCES DanhMuc(id),
+  so_luong REAL NOT NULL,
+  da_chot INTEGER NOT NULL DEFAULT 0,
+  updated_at TEXT NOT NULL,
+  deleted INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS GiaoDich (
+  id TEXT PRIMARY KEY,
+  ngay TEXT NOT NULL,
+  loai TEXT NOT NULL CHECK (loai IN ('THU','CHI','CHUYEN')),
+  loai_hinh TEXT NOT NULL CHECK (loai_hinh IN ('CANHAN','GIADINH','KINHDOANH')),
+  tai_khoan_id TEXT NOT NULL REFERENCES TaiChinh(id),
+  tai_khoan_den TEXT REFERENCES TaiChinh(id),
+  so_tien INTEGER NOT NULL,
+  doi_tac TEXT,
+  ghi_chu TEXT,
+  updated_at TEXT NOT NULL,
+  deleted INTEGER NOT NULL DEFAULT 0
+);
