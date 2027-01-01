@@ -23,24 +23,19 @@
   - `index.html`: Khung HTML, cấu hình Tailwind CSS, bố cục giao diện (Header, Nav, Main view).
   - `js/app.js`: Logic giao diện, điều hướng tab, xử lý form, tính toán kho, tài chính và hiển thị dữ liệu.
   - `js/storage.js`: Quản lý cơ sở dữ liệu cục bộ (`localStorage`), đồng bộ (`sync`), và xuất file SQL (`toSQL`).
-  - `db/schema.sql`: Định nghĩa cấu trúc các bảng SQLite (`DanhMuc`, `DinhMuc`, `TaiChinh`, `TheKho`, `GiaoDich`).
+  - `db/schema.sql`: Định nghĩa cấu trúc các bảng SQLite (`DoiTuong`, `HangHoa`, `QuyCach`, `DinhMuc`, `TheKho`, `GiaoDich`, `CaiDat`).
 
 ## Cấu trúc dữ liệu và API
-- Cơ sở dữ liệu gồm 5 bảng với các trường quản lý `updated_at` và `deleted` hỗ trợ đồng bộ:
-  - `DanhMuc`: `id`, `ten`, `loai` (`HANGHOA`, `NGUYENLIEU`, `VATTU`), `dvt`, `ton_dau`, `gia`, `updated_at`, `deleted`.
-  - `DinhMuc`: `id`, `sp_id`, `nl_id`, `so_luong`, `updated_at`, `deleted`.
-  - `TaiChinh`: `id`, `ten`, `so_du_dau`, `updated_at`, `deleted`.
-  - `TheKho`: `id`, `ngay`, `loai` (`NHAP`, `XUAT`, `BAN`), `hang_id`, `so_luong`, `da_chot`, `updated_at`, `deleted`.
-  - `GiaoDich`: `id`, `ngay`, `loai` (`THU`, `CHI`, `CHUYEN`), `loai_hinh` (`CANHAN`, `GIADINH`, `KINHDOANH`), `tai_khoan_id`, `tai_khoan_den`, `so_tien`, `doi_tac`, `ghi_chu`, `updated_at`, `deleted`.
+- Cơ sở dữ liệu gồm 7 bảng (`DoiTuong`, `HangHoa`, `QuyCach`, `DinhMuc`, `TheKho`, `GiaoDich`, `CaiDat`) với các trường quản lý `capNhatCuoi` / `thoiGianTao` hỗ trợ đồng bộ.
 - API giao tiếp: Gửi request `POST` dạng chuỗi JSON (`token`, `data`) đến URL Google Apps Script Web App.
 
 ## Đã hoàn thành
 - Khung giao diện HTML cơ bản và responsive với Tailwind CSS.
 - Quản lý trạng thái và lưu trữ cục bộ qua `localStorage` (`storage.js`).
-- Chức năng kho: Bán hàng, nhập kho, chốt kho tự động trừ định mức nguyên liệu, hiển thị tồn kho và lịch sử kho.
+- Chức năng kho: Bán hàng, nhập kho, chốt kho, hiển thị tồn kho và lịch sử kho.
 - Chức năng tài chính: Thu, chi, chuyển tiền, thống kê số dư tài khoản và quản lý công nợ khách hàng.
 - Quản lý danh mục mặt hàng và định mức sản xuất.
-- Đồng bộ dữ liệu 2 chiều với Google Sheets (giữ bản ghi mới nhất theo `updated_at`) và xuất file SQL.
+- Đồng bộ dữ liệu 2 chiều với Google Sheets và xuất file SQL.
 
 ## Cần phát triển (xếp theo ưu tiên)
 1. Bổ sung tính năng phân trang hoặc cuộn vô tận (infinite scroll) cho danh sách lịch sử kho và giao dịch khi dữ liệu lớn.
@@ -53,5 +48,6 @@
 - Chưa có cơ chế mã hóa token hoặc dữ liệu nhạy cảm lưu trong `localStorage`.
 
 ## Nhật ký bàn giao
+- 2027-01-01 | Bot Telegram | Cập nhật | db/schema.sql, index.html
 - 2027-01-01 | Bot Telegram | Cập nhật | tccn-kd_2701schema.md
 - 2026-12-31 | Bot Telegram | Cập nhật | db/schema.sql, index.html, js/app.js, js/storage.js
