@@ -37,6 +37,22 @@ const money_tx = d => put('GiaoDich', { ngay: today(), loai_hinh: 'KINHDOANH', t
 const stockLine = r => line(`${r.ngay} ${r.loai} ${find('DanhMuc', r.hang_id).ten}`, r.so_luong, r.loai === 'XUAT' ? null : 'TheKho', r.id);
 
 const VIEWS = {
+  tongquan: ['Tổng quan', () => {
+    const tx = rows('GiaoDich');
+    const thu = tx.filter(r => r.loai === 'THU').reduce((s, r) => s + r.soTien, 0);
+    const chi = tx.filter(r => r.loai === 'CHI').reduce((s, r) => s + r.soTien, 0);
+    const du = thu - chi;
+    return card('Chỉ số sức khỏe tài chính', `<div class="grid grid-cols-2 gap-3">
+      <div class="p-3 bg-slate-800/50 rounded-xl"><div class="text-xs text-slate-400">Tổng thu</div><div class="text-lg font-bold text-emerald-400">${money(thu)}</div></div>
+      <div class="p-3 bg-slate-800/50 rounded-xl"><div class="text-xs text-slate-400">Tổng chi</div><div class="text-lg font-bold text-rose-400">${money(chi)}</div></div>
+      <div class="p-3 bg-slate-800/50 rounded-xl"><div class="text-xs text-slate-400">Dòng tiền ròng</div><div class="text-lg font-bold ${du >= 0 ? 'text-emerald-400' : 'text-rose-400'}">${money(du)}</div></div>
+      <div class="p-3 bg-slate-800/50 rounded-xl"><div class="text-xs text-slate-400">Tỷ lệ tiết kiệm</div><div class="text-lg font-bold text-teal-400">${thu > 0 ? Math.max(0, ((thu - chi) / thu * 100)).toFixed(1) : 0}%</div></div>
+    </div>`) +
+    card('Biểu đồ doanh thu / chi phí', `<div class="h-40 flex items-end gap-2 pt-4 px-2 justify-around border-b border-slate-800">
+      <div class="w-1/3 flex flex-col items-center h-full justify-end"><div class="w-full bg-emerald-500 rounded-t" style="height: ${Math.min(100, (thu / (Math.max(thu, chi, 1))) * 100)}%"></div><span class="text-[10px] mt-1 text-slate-400">Thu</span></div>
+      <div class="w-1/3 flex flex-col items-center h-full justify-end"><div class="w-full bg-rose-500 rounded-t" style="height: ${Math.min(100, (chi / (Math.max(thu, chi, 1))) * 100)}%"></div><span class="text-[10px] mt-1 text-slate-400">Chi</span></div>
+    </div>`);
+  }],
   kho: ['Bán & kho', () =>
     form('ban', 'Bán hàng', sel('hang_id', items(r => r.loai === 'HANGHOA')) + num('so_luong', 'Số lượng') + sel('tai_khoan_id', accounts()) + txt('doi_tac', 'Tên khách (nếu ghi nợ)'), 'Ghi bán') +
     form('nhap', 'Nhập kho', sel('hang_id', items()) + num('so_luong', 'Số lượng') + num('so_tien', 'Tiền trả (nếu có)', '') + sel('tai_khoan_id', accounts()), 'Ghi nhập') +
@@ -65,7 +81,7 @@ const VIEWS = {
     card('Dữ liệu', '<button class="btn" data-act="sync">Đồng bộ ngay</button><button class="btn" data-act="sql">Tải dữ liệu SQL cho SQLite</button>')]
 };
 
-let tab = 'kho';
+let tab = 'tongquan';
 function render() {
   $('#nav').innerHTML = Object.entries(VIEWS).map(([k, [n]]) => `<button data-tab="${k}" class="p-4 text-sm ${k === tab ? 'font-bold text-teal-800 border-t-4 border-teal-800' : ''}">${n}</button>`).join('');
   $('#view').innerHTML = VIEWS[tab][1]();
