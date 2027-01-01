@@ -6,21 +6,28 @@
 <title>TCCN-KD</title>
 <script src="https://cdn.tailwindcss.com/3.4.17"></script>
 <style type="text/tailwindcss">
-  input, select, textarea { @apply w-full rounded-lg border border-stone-300 bg-white p-3 text-sm focus:border-teal-700 focus:outline-none focus:ring-1 focus:ring-teal-700; }
-  .card { @apply space-y-3 rounded-xl border border-stone-200 bg-white p-4 shadow-sm; }
-  .btn { @apply w-full rounded-lg bg-teal-800 p-3 font-semibold text-white transition hover:bg-teal-900 disabled:opacity-50; }
-  .row { @apply flex items-center justify-between gap-2 border-b border-stone-100 py-2 text-sm; }
-  h2 { @apply text-lg font-bold text-teal-900; }
+  input, select, textarea { @apply w-full rounded-xl border border-slate-700/80 bg-slate-900/90 p-3 text-sm text-slate-100 placeholder-slate-500 focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500; }
+  .card { @apply space-y-3 rounded-2xl border border-slate-800/80 bg-slate-900/70 backdrop-blur-md p-4 shadow-xl text-slate-200; }
+  .btn { @apply w-full rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 p-3 font-semibold text-white shadow-lg shadow-emerald-950/40 transition hover:from-emerald-500 hover:to-teal-500 active:scale-[0.99] disabled:opacity-50; }
+  .row { @apply flex items-center justify-between gap-2 border-b border-slate-800/60 py-2 text-sm text-slate-300; }
+  h2 { @apply text-base font-bold tracking-wide text-emerald-400 flex items-center gap-2; }
 </style>
 </head>
-<body class="bg-stone-100 pb-20 text-stone-900 md:pb-6">
-<header class="bg-teal-900 p-4 text-white">
+<body class="bg-slate-950 pb-24 text-slate-100 antialiased selection:bg-emerald-500 selection:text-black md:pb-8 min-h-screen">
+<header class="sticky top-0 z-20 border-b border-slate-800/80 bg-slate-950/80 backdrop-blur-lg px-4 py-3 text-white">
   <div class="mx-auto flex max-w-5xl items-center justify-between">
-    <b class="text-xl">TCCN-KD</b><span id="msg" class="text-sm" role="status"></span>
+    <div class="flex items-center gap-2.5">
+      <div class="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-500 to-teal-700 text-base font-black shadow-md shadow-emerald-500/20 text-white">₮</div>
+      <div>
+        <h1 class="text-base font-extrabold tracking-tight bg-gradient-to-r from-white via-slate-100 to-slate-400 bg-clip-text text-transparent">TCCN-KD</h1>
+        <p class="text-[10px] font-medium text-slate-400 uppercase tracking-widest">Tài chính & Quản trị</p>
+      </div>
+    </div>
+    <span id="msg" class="text-xs font-medium text-emerald-400 transition-opacity duration-300" role="status"></span>
   </div>
 </header>
-<nav id="nav" class="fixed inset-x-0 bottom-0 z-10 grid grid-cols-6 border-t bg-white shadow-lg md:static md:mx-auto md:mt-3 md:max-w-5xl md:rounded-xl md:border md:shadow-sm"></nav>
-<main id="view" class="mx-auto grid max-w-5xl gap-3 p-3 md:grid-cols-2"></main>
+<nav id="nav" class="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-slate-800/80 bg-slate-950/90 backdrop-blur-xl px-1 py-1.5 shadow-2xl md:static md:mx-auto md:mt-4 md:max-w-5xl md:rounded-2xl md:border md:px-3 md:py-2 md:shadow-lg"></nav>
+<main id="view" class="mx-auto grid max-w-5xl gap-4 p-3 md:grid-cols-2"></main>
 <script src="js/storage.js"></script>
 <script src="js/app.js"></script>
 </body>
