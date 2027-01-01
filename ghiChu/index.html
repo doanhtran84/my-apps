@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ghiChu - Ứng dụng ghi chú đơn giản</title>
+    <!-- TailwindCSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-50 min-h-screen text-slate-800">
+
+    <div class="max-w-2xl mx-auto px-4 py-8">
+        <!-- Header -->
+        <header class="text-center mb-8">
+            <h1 class="text-3xl font-bold text-slate-900 mb-2">ghiChu</h1>
+            <p class="text-slate-500 text-sm">Nơi lưu giữ ý tưởng nhanh chóng và gọn gàng</p>
+        </header>
+
+        <!-- Ô tìm kiếm -->
+        <div class="mb-6">
+            <div class="relative">
+                <span class="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none text-slate-400">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
+                    </svg>
+                </span>
+                <input 
+                    type="text" 
+                    id="searchInput" 
+                    placeholder="Tìm kiếm nội dung ghi chú..." 
+                    class="w-full pl-10 pr-4 py-3 bg-white border border-slate-200 rounded-xl shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition"
+                >
+            </div>
+        </div>
+
+        <!-- Form nhập ghi chú -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 mb-8">
+            <form id="noteForm" class="space-y-4">
+                <div>
+                    <textarea 
+                        id="noteInput" 
+                        rows="3" 
+                        placeholder="Viết ghi chú mới của bạn..." 
+                        required
+                        class="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white transition resize-none"
+                    ></textarea>
+                </div>
+                <div class="flex justify-end">
+                    <button 
+                        type="submit" 
+                        class="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-medium rounded-xl shadow-sm transition flex items-center space-x-2"
+                    >
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path>
+                        </svg>
+                        <span>Thêm ghi chú</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+
+        <!-- Danh sách hiển thị ghi chú -->
+        <main>
+            <div id="notesList" class="space-y-4">
+                <!-- Các ghi chú sẽ được chèn vào đây bằng JavaScript -->
+            </div>
+
+            <!-- Trạng thái khi không có ghi chú -->
+            <div id="emptyState" class="hidden text-center py-12">
+                <svg class="w-16 h-16 mx-auto text-slate-300 mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"></path>
+                </svg>
+                <p class="text-slate-500 font-medium">Chưa có ghi chú nào</p>
+                <p class="text-slate-400 text-sm mt-1">Hãy tạo ghi chú đầu tiên của bạn ở khung phía trên!</p>
+            </div>
+        </main>
+    </div>
+
+    <!-- Nhúng file logic JavaScript -->
+    <script src="app.js"></script>
+</body>
+</html>
